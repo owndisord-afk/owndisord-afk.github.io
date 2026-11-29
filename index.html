@@ -573,6 +573,7 @@ function renderStat(){
   $('statAll').innerHTML = rest || '<p class="note">Статблоки неписей, добавленных в бой из базы, будут здесь.</p>';
 }
 function render(){
+  sortInitiative();
   document.body.classList.toggle('guest', !isGM());
   var present = S.creatures.filter(function(c){return c.active;});
   var initCounts = {};
@@ -611,7 +612,7 @@ function setHp(c,v,src){
 }
 function onTrkInput(e){
   var t = e.target, act = t.dataset.act;
-  if(act==='init'){ var li = t.closest('li'); if(li){ var c=find(li.dataset.id); c.init = t.value; var dm=dexModOf(c); var total=initiativeTotal(c); var out=li.querySelector('.init-total'); if(out) out.textContent=total==null?'':(fm(dm==null?0:dm)+' = '+total); save(); } }
+  if(act==='init'){ var li = t.closest('li'); if(li){ var c=find(li.dataset.id); c.init = t.value; var dm=dexModOf(c); var total=initiativeTotal(c); var out=li.querySelector('.init-total'); if(out) out.textContent=total==null?'':(fm(dm==null?0:dm)+' = '+total); sortInitiative(); reorderInitiativeDOM(); save(); } }
   else if(act==='hp'){ var c = find(t.dataset.hpid); if(c) setHp(c, t.value==='' ? '' : +t.value, t); }
 }
 function onTrkKey(e){
@@ -671,8 +672,8 @@ $('list').addEventListener('click', function(e){
 function startOfTurn(id){ var c = find(id); if(c && c.used) c.used.l = {}; }
 function resetRoundTrackers(){ S.creatures.forEach(function(c){ var n = npcOf(c); if(!n || !c.used || !c.used.a) return; (n.abilities||[]).forEach(function(a,i){ if(a.tr && a.trp==='round' && !(c.used.lock && c.used.lock[i])) c.used.a[i] = 0; }); }); }
 function val(c){ var n=initiativeTotal(c); return n==null ? -Infinity : n; }
-$('startFight').onclick = function(){
-  var oldOrder = S.creatures.slice();
+function sortInitiative(){
+  var oldOrder=S.creatures.slice();
   S.creatures.sort(function(a,b){
     if(a.active!==b.active)return a.active?-1:1;
     var d=val(b)-val(a); if(d && !isNaN(d)) return d;
@@ -680,6 +681,19 @@ $('startFight').onclick = function(){
     if(am!==bm) return bm-am;
     return oldOrder.indexOf(a)-oldOrder.indexOf(b);
   });
+}
+function reorderInitiativeDOM(){
+  var list=$('list'); if(!list)return;
+  S.creatures.filter(function(c){return c.active;}).forEach(function(c){
+    var row=list.querySelector('li[data-id="'+String(c.id).replace(/"/g,'\\"')+'"]');
+    if(row) list.appendChild(row);
+  });
+  var present=S.creatures.filter(function(c){return c.active;}), counts={}, tied={};
+  present.forEach(function(c){var v=initiativeTotal(c),dm=dexModOf(c);if(v!=null){var k=String(v)+'|'+String(dm==null?0:dm);counts[k]=(counts[k]||0)+1;}});
+  present.forEach(function(c){var v=initiativeTotal(c),dm=dexModOf(c),k=String(v)+'|'+String(dm==null?0:dm);if(v!=null&&counts[k]>1)tied[c.id]=true;});
+  present.forEach(function(c){var row=list.querySelector('li[data-id="'+String(c.id).replace(/"/g,'\\"')+'"]');if(row){row.classList.toggle('tie',!!tied[c.id]);row.classList.toggle('current',S.turn===c.id);}});
+}
+$('startFight').onclick = function(){
   var act = S.creatures.filter(function(c){return c.active;});
   if(!act.length){ alert('В очереди нет участников боя.'); return; }
   S.turn = act[0].id;
