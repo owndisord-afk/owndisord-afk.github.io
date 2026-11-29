@@ -573,7 +573,6 @@ function renderStat(){
   $('statAll').innerHTML = rest || '<p class="note">Статблоки неписей, добавленных в бой из базы, будут здесь.</p>';
 }
 function render(){
-  sortInitiative();
   document.body.classList.toggle('guest', !isGM());
   var present = S.creatures.filter(function(c){return c.active;});
   var initCounts = {};
@@ -600,7 +599,7 @@ function render(){
 
 
   renderStat();
-  renderFightMini();
+  if(typeof renderFightMini==='function') renderFightMini();
   save();
 }
 
@@ -612,10 +611,18 @@ function setHp(c,v,src){
 }
 function onTrkInput(e){
   var t = e.target, act = t.dataset.act;
-  if(act==='init'){ var li = t.closest('li'); if(li){ var c=find(li.dataset.id); c.init = t.value; var dm=dexModOf(c); var total=initiativeTotal(c); var out=li.querySelector('.init-total'); if(out) out.textContent=total==null?'':(fm(dm==null?0:dm)+' = '+total); sortInitiative(); reorderInitiativeDOM(); save(); } }
+  if(act==='init'){ var li = t.closest('li'); if(li){ var c=find(li.dataset.id); c.init = t.value; var dm=dexModOf(c); var total=initiativeTotal(c); var out=li.querySelector('.init-total'); if(out) out.textContent=total==null?'':(fm(dm==null?0:dm)+' = '+total); save(); } }
   else if(act==='hp'){ var c = find(t.dataset.hpid); if(c) setHp(c, t.value==='' ? '' : +t.value, t); }
 }
 function onTrkKey(e){
+  if(e.key==='Enter' && e.target.dataset.act==='init'){
+    e.preventDefault();
+    sortInitiative(); reorderInitiativeDOM(); save();
+    var inputs = Array.prototype.slice.call(document.querySelectorAll('#list input.init'));
+    var nextEmpty = inputs.filter(function(i){ return i.value===''; })[0];
+    if(nextEmpty) nextEmpty.focus(); else e.target.blur();
+    return;
+  }
   if(e.key!=='Enter' || e.target.dataset.act!=='dmg') return;
   var box = e.target.closest('[data-id]'), c = box && find(box.dataset.id), d = e.target.value;
   if(!c || d==='' || isNaN(d) || c.hp===''|| c.hp==null) return;
@@ -694,6 +701,7 @@ function reorderInitiativeDOM(){
   present.forEach(function(c){var row=list.querySelector('li[data-id="'+String(c.id).replace(/"/g,'\\"')+'"]');if(row){row.classList.toggle('tie',!!tied[c.id]);row.classList.toggle('current',S.turn===c.id);}});
 }
 $('startFight').onclick = function(){
+  sortInitiative();
   var act = S.creatures.filter(function(c){return c.active;});
   if(!act.length){ alert('В очереди нет участников боя.'); return; }
   S.turn = act[0].id;
