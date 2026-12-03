@@ -57,12 +57,12 @@ function load(){
   return fresh();
 }
 function saveLocalCombat(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
-function saveCombatChange(){
+function saveCombatChange(historyEvent){
   saveLocalCombat();
-  pushCombat();
+  pushCombat(historyEvent);
 }
-function renderCombatChange(){
-  saveCombatChange();
+function renderCombatChange(historyEvent){
+  saveCombatChange(historyEvent);
   render();
 }
 var S = load();
@@ -305,7 +305,8 @@ $('list').addEventListener('click', function(e){
   }
   if(b.dataset.act==='del'){
     if(!canEditSharedCombat()) return;
-    if(S.turn===c.id){
+    var removedCurrent=S.turn===c.id;
+    if(removedCurrent){
       var act = S.creatures.filter(function(x){ return x.active; });
       var idx = act.map(function(x){ return x.id; }).indexOf(c.id);
       var next = act.length>1 ? act[(idx+1)%act.length] : null;
@@ -314,7 +315,7 @@ $('list').addEventListener('click', function(e){
     }
     if(c.pc){ c.active = false; c.init = ''; c.tags = []; }
     else { S.creatures = S.creatures.filter(function(x){return x!==c;}); }
-    renderCombatChange();
+    renderCombatChange(removedCurrent?newFightHistoryEvent('removed',c.name):null);
   }
 });
 
@@ -364,7 +365,7 @@ $('startFight').onclick = function(){
   S.turn = act[0].id;
   S.round = 1;
   startOfTurn(S.turn);
-  renderCombatChange();
+  renderCombatChange(newFightHistoryEvent('start'));
 };
 $('next').onclick = function(){
   if(!isGM() || !canEditSharedCombat()) return;
@@ -375,7 +376,7 @@ $('next').onclick = function(){
   else if(i===act.length-1){ S.turn = act[0].id; S.round++; resetRoundTrackers(); }
   else { S.turn = act[i+1].id; }
   startOfTurn(S.turn);
-  renderCombatChange();
+  renderCombatChange(newFightHistoryEvent(i===-1?'start':'next'));
 };
 $('prev').onclick = function(){
   if(!isGM() || !canEditSharedCombat()) return;
@@ -384,15 +385,15 @@ $('prev').onclick = function(){
   if(i===-1) return;
   if(i===0){ if(S.round===1) return; S.round--; S.turn = act[act.length-1].id; }
   else S.turn = act[i-1].id;
-  renderCombatChange();
+  renderCombatChange(newFightHistoryEvent('previous'));
 };
 $('newFight').onclick = function(){
   if(!isGM() || !canEditSharedCombat()) return;
   if(!confirm('Сбросить всё? Неписи, инициатива, состояния и раунд вернутся к начальному виду, все игроки вернутся в бой. Запомненные имена для подсказок сохранятся.')) return;
-  var keepNames = S.npcs;
+  var keepNames = S.npcs, historyEvent=newFightHistoryEvent('end');
   S = fresh(); S.npcs = keepNames || {}; syncPlayerCharacters();
   $('cond').value = ''; $('tagNote').value = ''; $('dur').value = 'inf'; $('newName').value = '';
-  renderCombatChange();
+  renderCombatChange(historyEvent);
 };
 $('addForm').onsubmit = function(e){
   e.preventDefault();

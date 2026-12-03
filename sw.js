@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'dnd-campaign-static:' + self.registration.scope + ':';
-const CACHE_NAME = CACHE_PREFIX + 'v3';
+const CACHE_NAME = CACHE_PREFIX + 'v4';
 const appUrl = path => new URL(path, self.registration.scope).href;
 const home = appUrl('./');
 const index = appUrl('index.html');
@@ -11,7 +11,7 @@ const appFiles = [
   'js/articles.js', 'js/battle.js', 'js/calendar.js', 'js/combat-sync.js',
   'js/data.js', 'js/login.js', 'js/lore.js', 'js/map-view.js', 'js/map.js', 'js/mindmap.js',
   'js/navigation.js', 'js/player-queue.js', 'js/pwa.js', 'js/settings.js',
-  'js/sheets.js', 'js/startup.js', 'js/tokens.js'
+  'js/sheets.js', 'js/startup.js', 'js/statistics.js', 'js/tokens.js'
 ].map(appUrl);
 const cachedUrls = new Set([home, ...appFiles, ...firebaseScripts, appUrl('Daltash-preview.webp'), appUrl('Daltash.jpg')]);
 

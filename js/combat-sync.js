@@ -90,6 +90,7 @@ function renderFightMini(){
 }
 var pushT=null, combatSeen=false, combatBaseline='', combatPending=null, combatInFlight=null, combatTagDocs=[], combatSnapshotCount=0, combatLatest=null;
 var combatAcknowledgedTags=new Set();
+var combatHistoryWarning='';
 var combatPlayerStates=new Map(), playerCombatState=null, playerCombatRequests=[];
 var combatRecoveryKey='dnd-initiative-v1-pending';
 function storedCombatChange(){
@@ -98,8 +99,8 @@ function storedCombatChange(){
     return saved && user && saved.uid===user.uid ? saved : null;
   }catch(e){return null;}
 }
-function rememberCombatChange(data){
-  try{sessionStorage.setItem(combatRecoveryKey,JSON.stringify({uid:user.uid,base:combatBaseline,data:data}));}catch(e){}
+function rememberCombatChange(data,history){
+  try{sessionStorage.setItem(combatRecoveryKey,JSON.stringify({uid:user.uid,base:combatBaseline,data:data,history:history||[]}));}catch(e){}
 }
 function forgetCombatChange(){
   try{sessionStorage.removeItem(combatRecoveryKey);}catch(e){}
@@ -142,7 +143,7 @@ function combatVersion(data){
   });
 }
 function combatStatus(message,retry){
-  $('combatMessage').textContent=message||'';
+  $('combatMessage').textContent=message||combatHistoryWarning;
   $('retryCombat').hidden=!retry;
 }
 function sharedInitiativeRoll(row){
@@ -251,11 +252,13 @@ function showCombatRecovery(){
     combatStatus('В этой вкладке есть бой, сохранение которого база ещё не подтвердила.',true);
   }
 }
-function pushCombat(){
+function pushCombat(historyEvent){
   if(!fdb || !isGM()) return;
-  var refs=combatPending&&combatPending!==combatInFlight?combatPending.refs:[];
-  combatPending={data:combatData(),refs:refs,manual:true};
-  rememberCombatChange(combatPending.data);
+  var queued=combatPending&&combatPending!==combatInFlight?combatPending:null;
+  var history=queued&&queued.history?queued.history.slice():[];
+  if(historyEvent) history.push(historyEvent);
+  combatPending={data:combatData(),refs:queued?queued.refs:[],manual:true,history:history};
+  rememberCombatChange(combatPending.data,(combatInFlight&&combatInFlight.history||[]).concat(history));
   combatStatus('Ожидаем сохранения боя…');
   clearTimeout(pushT);
   pushT=setTimeout(function(){pushT=null;flushCombat();},600);
@@ -269,8 +272,9 @@ function flushCombat(){
   combatInFlight=job;
   combatStatus('Сохранение боя…');
   // Compare only the shared fight. Settings use the same document and can change independently.
-  fdb.runTransaction(function(tx){
-    return tx.get(ref).then(function(doc){
+  function runFightTransaction(withHistory){
+    return fdb.runTransaction(async function(tx){
+      var doc=await tx.get(ref);
       if(session!==contentSession) throw new Error('Аккаунт сменился во время сохранения.');
       var remote=doc.exists?doc.data():null, actual=combatVersion(remote);
       var desired=job.data?combatVersion(job.data):expected;
@@ -279,31 +283,42 @@ function flushCombat(){
         conflict.remoteCombat=remote;
         throw conflict;
       }
-      return Promise.all(job.refs.map(function(tag){return tx.get(tag);})).then(function(requests){
-        if(session!==contentSession) throw new Error('Аккаунт сменился во время сохранения.');
-        var missing=requests.filter(function(tag){return !tag.exists;}).map(function(tag){return tag.id;});
-        if(job.data && actual!==desired && missing.length){
-          var stale=new Error('Часть заявок уже обработана.');
-          stale.remoteCombat=remote;
-          stale.missingTags=missing;
-          throw stale;
-        }
-        if(job.data && actual!==desired){
-          tx.set(ref,combatPublicData(job.data),{merge:true});
-          job.data.creatures.filter(function(row){
-            return row.pc;
-          }).forEach(function(row){
-            var pcId=String(row.id).replace(/^pc-/,'');
-            tx.set(fdb.collection('combatPlayerStates').doc(pcId),{
-              fightId:job.data.fightId,revision:job.data.revision,tags:row.tags||[]
-            });
+      var results=await Promise.all([
+        Promise.all(job.refs.map(function(tag){return tx.get(tag);})),
+        withHistory && job.data && actual!==desired ? prepareFightHistory(tx,job.history) : null
+      ]);
+      var requests=results[0], writeHistory=results[1];
+      if(session!==contentSession) throw new Error('Аккаунт сменился во время сохранения.');
+      var missing=requests.filter(function(tag){return !tag.exists;}).map(function(tag){return tag.id;});
+      if(job.data && actual!==desired && missing.length){
+        var stale=new Error('Часть заявок уже обработана.');
+        stale.remoteCombat=remote;
+        stale.missingTags=missing;
+        throw stale;
+      }
+      if(job.data && actual!==desired){
+        tx.set(ref,combatPublicData(job.data),{merge:true});
+        job.data.creatures.filter(function(row){
+          return row.pc;
+        }).forEach(function(row){
+          var pcId=String(row.id).replace(/^pc-/,'');
+          tx.set(fdb.collection('combatPlayerStates').doc(pcId),{
+            fightId:job.data.fightId,revision:job.data.revision,tags:row.tags||[]
           });
-        }
-        // Acknowledge player requests in the same write that publishes their result.
-        requests.forEach(function(tag){if(tag.exists)tx.delete(tag.ref);});
-        return remote && remote.fightId;
-      });
+        });
+      }
+      // Acknowledge player requests in the same write that publishes their result.
+      requests.forEach(function(tag){if(tag.exists)tx.delete(tag.ref);});
+      if(writeHistory) writeHistory();
+      return remote && remote.fightId;
     });
+  }
+  var withHistory=!!(job.history&&job.history.length&&!job.historySkipped);
+  runFightTransaction(withHistory).catch(function(err){
+    if(!withHistory || session!==contentSession ||
+      !['permission-denied','resource-exhausted','invalid-argument'].includes(err.code)) throw err;
+    job.historySkipped=true;
+    return runFightTransaction(false);
   }).then(function(priorFightId){
     if(session!==contentSession) return;
     combatInFlight=null;
@@ -312,12 +327,15 @@ function flushCombat(){
     sent.forEach(function(id){combatAcknowledgedTags.add(id);});
     combatTagDocs=combatTagDocs.filter(function(doc){return !sent.has(doc.id);});
     if(job.data && priorFightId && job.data.fightId!==priorFightId) discardNpcLocalFields(priorFightId);
+    if(job.history&&job.history.length){
+      combatHistoryWarning=job.historySkipped?'Бой сохранён. Не удалось записать события в журнал.':'';
+    }
     if(combatPending===job){
       combatPending=null;
       if(job.manual) forgetCombatChange();
     }
     if(combatPending){
-      if(combatPending.manual) rememberCombatChange(combatPending.data);
+      if(combatPending.manual) rememberCombatChange(combatPending.data,combatPending.history);
       if(!pushT) flushCombat();
       return;
     }
@@ -343,6 +361,10 @@ function flushCombat(){
       return;
     }
     combatPending.refs=Array.from(new Set(job.refs.concat(combatPending.refs)));
+    if(combatPending!==job && job.history && !job.historySkipped){
+      combatPending.history=job.history.concat(combatPending.history||[]);
+    }
+    if(combatPending.manual) rememberCombatChange(combatPending.data,combatPending.history);
     combatStatus('Не удалось сохранить бой: '+err.message,true);
   });
 }
@@ -351,13 +373,14 @@ function retryCombatSave(){
   var saved=storedCombatChange();
   if(!saved || !isGM()) return;
   if(saved.base===combatBaseline){restoreSharedCombat(saved.data,true);render();}
-  combatPending={data:saved.data,refs:[],manual:true,base:saved.base};
+  combatPending={data:saved.data,refs:[],manual:true,base:saved.base,history:saved.history||[]};
   flushCombat();
 }
 function resetCombatSync(){
   clearTimeout(pushT); pushT=null; combatSeen=false; combatBaseline='';
   combatPending=null; combatInFlight=null; combatTagDocs=[]; combatSnapshotCount=0; combatLatest=null;
   combatAcknowledgedTags.clear();
+  combatHistoryWarning='';
   combatPlayerStates.clear(); playerCombatState=null; playerCombatRequests=[];
   combatStatus('');
 }

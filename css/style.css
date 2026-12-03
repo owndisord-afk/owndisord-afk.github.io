@@ -298,3 +298,14 @@ nav.top .authbox .auth-email{min-width:0;overflow:hidden;text-overflow:ellipsis;
 @media(max-width:760px), (hover:none) and (pointer:coarse){
   nav.top a[data-n="mindmap"]{display:none}
 }
+.statistics-page{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
+.statistics-page h1{margin:0 0 16px}
+.statistics-layout{display:grid;grid-template-columns:minmax(180px,300px) minmax(0,1fr);gap:16px;align-items:start}
+.statistics-layout .blk{margin:0;min-width:0;overflow-wrap:anywhere}
+.statistics-layout h2{margin-top:0}
+.statistics-layout li a{display:block;padding:8px 10px}
+.statistics-layout li a small{display:block;color:var(--muted)}
+.statistics-layout li a[aria-current]{border-color:var(--brass)}
+.statistics-events{padding-left:1.4em}
+nav.top .nav-menu{max-height:min(70dvh,520px);overflow:auto}
+@media(max-width:760px){.statistics-layout{grid-template-columns:1fr}}

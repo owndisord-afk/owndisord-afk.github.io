@@ -16,6 +16,7 @@
   <button class="nav-toggle" id="navToggle" type="button" aria-label="Открыть меню" aria-expanded="false"><span></span><span></span><span></span></button>
   <div class="nav-menu" id="navMenu">
     <a href="#lore" data-n="lore">Лор</a><a href="#tracker" data-n="tracker">Бой</a>
+    <a href="#statistics" data-n="statistics">Статистика</a>
     <a href="#npc" data-n="npc" class="gm-only">NPC</a><a href="#pcs" data-n="pcs">Персонажи</a><a href="#cities" data-n="cities">Карты</a>
     <a href="#articles" data-n="articles">Статьи</a><a href="#calendar" data-n="calendar">Календарь</a><a href="#mindmap" data-n="mindmap">MindMap</a><a href="#settings" data-n="settings" class="gm-only">Настройки</a><a href="#tokens" data-n="tokens">Токены</a>
   </div><span class="authbox" id="authBox"></span>
@@ -127,6 +128,16 @@
   <div class="calendar-columns"><section class="calendar-panel"><div class="calendar-panel-head"><h2>Имперский календарь</h2><select id="calImperialMonth"></select></div><div class="calendar-month-sub" id="calImperialSub"></div><div class="calendar-grid imperial-grid" id="calImperialGrid"></div><div class="calendar-holidays" id="calImperialHolidays"></div></section><section class="calendar-panel"><div class="calendar-panel-head"><h2>Кетский лунный календарь</h2><select id="calKetMonth"></select></div><div class="calendar-month-sub" id="calKetSub"></div><div class="calendar-grid ket-grid" id="calKetGrid"></div><div class="calendar-holidays" id="calKetSpecial"></div></section></div>
   <section class="calendar-note-panel"><div class="calendar-selected" id="calSelectedInfo"><p class="note">Выберите день в любом календаре.</p></div><label>Заметка к выбранному дню<textarea id="calNote" rows="4" placeholder="События, встречи, праздники, игровые заметки…" disabled></textarea></label><div class="calendar-note-actions"><span id="calNoteStatus" class="note"></span><button class="primary gm-only" id="calNoteSave" disabled>Сохранить заметку</button></div></section>
 </div></div>
+<div class="view" id="v-statistics">
+  <div class="statistics-page">
+    <h1>Статистика</h1>
+    <div class="statistics-layout">
+      <aside class="blk"><h2>Журнал боёв</h2><ul id="historyList"></ul></aside>
+      <section id="historyDetails" aria-label="Запись боя" class="blk"><p class="note">Выберите бой из списка.</p></section>
+    </div>
+    <p id="historyStatus" class="note" role="status"></p>
+  </div>
+</div>
 <div class="view" id="v-login"><div class="npcwrap" id="loginRoot"></div></div>
 <div class="view" id="v-queue"><div class="npcwrap">
   <div class="bar" style="justify-content:space-between"><h1>Бой</h1><span class="round">Раунд <b id="qRound">—</b></span></div>
@@ -211,6 +222,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" crossorigin="anonymous"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" crossorigin="anonymous"></script>
 <script src="./js/data.js"></script>
+<script src="./js/statistics.js"></script>
 <script src="./js/combat-sync.js"></script>
 <script src="./js/settings.js"></script>
 <script src="./js/login.js"></script>

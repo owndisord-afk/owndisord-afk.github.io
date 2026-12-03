@@ -8,17 +8,21 @@ var CAL_KET_SPECIAL='Луна Зова Предков', CAL_SACRED='Священ
 var CAL_STATE={loaded:false,unsub:null,year:1,impMonth:6,ketMonth:5,selectedAbs:null,currentAbs:null,notes:{},leapOverrides:{},message:''};
 var calNoteDrafts=new Map(), calNoteWrites=new Map(), calNoteMessages=new Map();
 function calGM(){return isGM();}
-function calLeap(y){return CAL_STATE.leapOverrides[String(y)]!=null?!!CAL_STATE.leapOverrides[String(y)]:y%4===0;}
-function calYearStart(y){
+function calLeap(y,overrides){
+  var years=overrides||CAL_STATE.leapOverrides;
+  return years[String(y)]!=null?!!years[String(y)]:y%4===0;
+}
+function calYearStart(y,overrides){
   var years=y-1, days=365*years+Math.floor(years/4);
-  Object.keys(CAL_STATE.leapOverrides).forEach(function(key){
+  var leapYears=overrides||CAL_STATE.leapOverrides;
+  Object.keys(leapYears).forEach(function(key){
     var year=Number(key);
-    if(Number.isInteger(year) && year>=1 && year<y) days+=Number(calLeap(year))-Number(year%4===0);
+    if(Number.isInteger(year) && year>=1 && year<y) days+=Number(calLeap(year,leapYears))-Number(year%4===0);
   });
   return days;
 }
-function calImperialYear(y){var arr=[],abs=calYearStart(y),ord=0;for(var m=0;m<12;m++){for(var d=1;d<=30;d++){ord++;arr.push({abs:abs++,year:y,month:m,day:d,ordinal:ord,type:'day',label:CAL_IMP_MONTHS[m]+' '+d});}if(CAL_HOLIDAYS[m]!=null){ord++;arr.push({abs:abs++,year:y,month:m,day:0,ordinal:ord,type:'holiday',holiday:CAL_HOLIDAYS[m],label:CAL_HOLIDAYS[m]});}}if(calLeap(y)){ord++;arr.push({abs:abs++,year:y,month:12,day:0,ordinal:ord,type:'holiday',holiday:'День Молчания',label:'День Молчания'});}return arr;}
-function calImperialDate(abs){var y=1;while(abs>=calYearStart(y+1))y++;var arr=calImperialYear(y);return arr.find(function(d){return d.abs===abs;})||null;}
+function calImperialYear(y,overrides){var arr=[],abs=calYearStart(y,overrides),ord=0;for(var m=0;m<12;m++){for(var d=1;d<=30;d++){ord++;arr.push({abs:abs++,year:y,month:m,day:d,ordinal:ord,type:'day',label:CAL_IMP_MONTHS[m]+' '+d});}if(CAL_HOLIDAYS[m]!=null){ord++;arr.push({abs:abs++,year:y,month:m,day:0,ordinal:ord,type:'holiday',holiday:CAL_HOLIDAYS[m],label:CAL_HOLIDAYS[m]});}}if(calLeap(y,overrides)){ord++;arr.push({abs:abs++,year:y,month:12,day:0,ordinal:ord,type:'holiday',holiday:'День Молчания',label:'День Молчания'});}return arr;}
+function calImperialDate(abs,overrides){var y=1;while(abs>=calYearStart(y+1,overrides))y++;var arr=calImperialYear(y,overrides);return arr.find(function(d){return d.abs===abs;})||null;}
 function calKetDates(y){var a=[];for(var m=0;m<6;m++)for(var d=1;d<=28;d++)a.push({year:y,kind:'moon',month:m,day:d,label:CAL_KET_MONTHS[m]});for(var d=1;d<=28;d++)a.push({year:y,kind:'sacredMonth',month:12,day:d,label:CAL_KET_SPECIAL});a.push({year:y,kind:'sacredMoon',month:13,day:1,label:CAL_SACRED});for(var m=6;m<12;m++)for(var d=1;d<=28;d++)a.push({year:y,kind:'moon',month:m,day:d,label:CAL_KET_MONTHS[m]});if(calLeap(y)){var ix=6*28+28+1+3*28+22;a[ix]={year:y,kind:'silence',month:9,day:23,label:'День Молчания'};}return a;}
 function calKetDate(abs){var y=1;while(abs>=calKetYearStart(y+1))y++;var start=calKetYearStart(y),ix=abs-start,dates=calKetDates(y);if(ix>=365)return {year:y,kind:'imperialExtra',label:'Имперский праздничный день без кетской даты'};return dates[ix]||null;}
 function calKetYearStart(y){return calYearStart(y)+62;}

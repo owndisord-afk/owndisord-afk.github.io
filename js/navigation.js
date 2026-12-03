@@ -1,5 +1,6 @@
 function resetContentSession(){
   contentSession++;
+  if(typeof resetFightHistory==='function') resetFightHistory();
   loreDrafts.forEach(function(d){clearTimeout(d.timer);});
   loreDrafts.clear(); loreModes={}; LORE={}; editing=false;
   $('editor').value='';
@@ -28,6 +29,7 @@ function route(){
   var h = (location.hash || '#tracker').slice(1), v, want, msg = '';
   if(h==='tracker') v = 'tracker'; else if(h==='lore') v = 'lore'; else if(/^wiki-(ket|imp)$/.test(h)) v = 'wiki';
   else if(h.indexOf('npc')===0) v = 'npc'; else if(h.indexOf('pcs')===0) v = 'pcs'; else if(h==='cities') v = 'cities'; else if(h==='articles') v = 'articles'; else if(h==='mindmap') v = 'mindmap'; else if(h==='calendar') v = 'calendar'; else if(h==='settings' || h.indexOf('settings/')===0) v = 'settings'; else if(h==='tokens') v = 'tokens'; else v = 'tracker';
+  if(h==='statistics' || /^statistics\/[a-zA-Z0-9_-]+$/.test(h)) v='statistics';
   if(v==='mindmap' && mobileNavigation.matches) v='lore';
   want = v;
   if(v!=='cities' && v!=='tokens'){
@@ -37,7 +39,7 @@ function route(){
     else if(!isGM() && !isPlayer()){ v = 'login'; msg = 'access'; }
     else if(v==='tracker' && !isGM()) v = 'queue';
   }
-  ['lore','wiki','npc','pcs','cities','articles','mindmap','calendar','settings','tokens','tracker','queue','login'].forEach(function(id){ $('v-'+id).classList.toggle('on', id===v); });
+  ['lore','wiki','npc','pcs','cities','articles','mindmap','calendar','settings','tokens','tracker','queue','login','statistics'].forEach(function(id){ $('v-'+id).classList.toggle('on', id===v); });
   var nk = want==='wiki' ? 'lore' : want;
   Array.prototype.forEach.call(document.querySelectorAll('nav.top a'), function(a){ a.classList.toggle('on', a.dataset.n===nk); });
   if(v==='wiki') openWiki(h.slice(5));
@@ -50,6 +52,7 @@ function route(){
   if(v==='articles') loadArticles();
   if(v==='mindmap') mindInit();
   if(v==='calendar') calInit();
+  if(v==='statistics') openFightHistory(h.split('/')[1]||'');
   if(v==='settings') renderSettings();
   if(v==='queue' && typeof renderQueue==='function') renderQueue();
   if(v==='login' && typeof renderLogin==='function') renderLogin(msg);
