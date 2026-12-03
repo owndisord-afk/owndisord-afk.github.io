@@ -1,0 +1,303 @@
+var NQ = '';   // search text (not window.npcQ: it would clash with the input#npcQ element)
+function clearActiveSheet(){
+  activeSheetDraft = null;
+  ed = null;
+  edId = null;
+}
+function openSheetEditor(root, parts, source){
+  var path = '#'+parts.join('/'), draft = sheetDrafts.get(path);
+  if(!draft || (!draft.dirty && !draft.pending && !draft.imageJob && !draft.message)){
+    var data = source ? Object.assign(blank(), JSON.parse(JSON.stringify(source))) : blank();
+    if(HK==='pcs' && !String(data.initiativeName||'').trim()) data.initiativeName = data.name||'';
+    data.abilities = (data.abilities||[]).map(function(a){return Object.assign({name:'',note:'',text:'',tr:false,trn:1,trp:'day',rc:false,rcv:[],action:''},a);});
+    data.attacks = (data.attacks||[]).map(function(a){return Object.assign({name:'',hit:'',note:'',text:'',action:''},a);});
+    data.lactions = (data.lactions||[]).map(function(a){return Object.assign({name:'',cost:1,note:'',text:''},a);});
+    draft = {path:path, data:data, pending:false, dirty:false, message:'', addInputs:{}};
+    sheetDrafts.set(path,draft);
+  }
+  activeSheetDraft = draft;
+  ed = draft.data;
+  edId = source ? source.id : null;
+  root.innerHTML = formHTML();
+  root.querySelectorAll('[data-add]').forEach(function(input){
+    input.value = draft.addInputs[input.dataset.add]||'';
+  });
+  updateSheetSaveUI(root,draft);
+  var preview = root.querySelector('#npcStatPreview');
+  if(preview){
+    try{
+      preview.innerHTML = statHTML({id:'npc-preview',name:ed.name||'Название NPC',hp:ed.hp,used:{a:{},s:{},l:{},lock:{}}},ed);
+    }catch(err){
+      preview.innerHTML = '<p class="note">Не удалось построить предпросмотр: '+esc(err.message||err)+'</p>';
+    }
+  }
+}
+function updateSheetSaveUI(root,draft){
+  root.querySelectorAll('button, input, textarea, select').forEach(function(control){
+    control.disabled = draft.pending;
+  });
+  var saveButton = root.querySelector('[data-a="save"]');
+  if(saveButton && draft.imageJob) saveButton.disabled = true;
+  var status = root.querySelector('[data-sheet-status]');
+  if(status){
+    status.textContent = draft.message;
+    status.hidden = !draft.message;
+  }
+}
+function renderNpc(parts){
+  if(parts) npcParts = parts;
+  clearActiveSheet();
+  var p = npcParts; cx = p[0]==='pcs' ? KINDS.pcs : KINDS.npc; HK = cx.h;
+  if(HK==='pcs' && !isGM()){
+    var ownId=playerPcId();
+    if(!ownId){ $('pcRoot').innerHTML='<h1>Нет доступа</h1><p class="note">Для этого аккаунта не назначен персонаж.</p>'; return; }
+    if(p[1] && p[1]!==ownId){
+      $('pcRoot').innerHTML='<p class="note">Открываем вашего персонажа…</p>';
+      location.hash='#pcs/'+ownId;
+      return;
+    }
+  }
+  var R = $(cx.root), D = kdata();
+  if(!R) return;
+  if(sheetErrors[HK]){ R.innerHTML = '<h1>'+cx.title+'</h1><p class="note">Не удалось загрузить данные: '+esc(sheetErrors[HK])+'</p>'; return; }
+  if(D==null){ R.innerHTML = '<p class="note">Загрузка…</p>'; return; }
+  if(!user || typeof firebase==='undefined') return;
+  if(!p[1]){ R.innerHTML = listHTML(); return; }
+  if(p[1]==='new'){ openSheetEditor(R,p,null); return; }
+  var n = D.filter(function(x){ return x.id===p[1]; })[0];
+  if(!n){ R.innerHTML = '<p class="note">Не найдено. <a href="#'+HK+'" style="color:var(--pc)">К списку</a></p>'; return; }
+  if(p[2]==='edit') openSheetEditor(R,p,n);
+  else R.innerHTML = sheetHTML(n);
+}
+
+function listRows(){
+  var q = String(NQ||'').toLowerCase();
+  return kdata().filter(function(n){ return String(n.name == null ? '' : n.name).toLowerCase().indexOf(q)>-1; })
+    .sort(function(a,b){ return (a.name||'').localeCompare(b.name||''); })
+    .map(function(n){ return '<li class="row npc" style="grid-template-columns:1fr auto"><span class="name"><a href="#'+HK+'/'+n.id+'" style="color:var(--text)">'+esc(n.name||'Без имени')+'</a>'+(n.cr?'<small>БМ '+esc(n.cr)+'</small>':'')+'</span>'+(canAccessPc(n.id)?'<a class="btn" href="#'+HK+'/'+n.id+'/edit">Редактировать</a>':'')+'</li>'; }).join('')
+    || '<li class="empty">Ничего нет. Нажмите «Создать NPC».</li>';
+}
+function listHTML(){
+  var createLink=(HK==='pcs'&&!isGM())?'':'<a class="btn bigY" href="#'+HK+'/new">'+(HK==='pcs'?'Создать персонажа':'Создать NPC')+'</a>';
+  return '<div class="bar" style="justify-content:space-between;margin-bottom:12px"><h1>'+cx.title+'</h1><div class="bar"><input id="npcQ" placeholder="Поиск" value="'+escA(NQ)+'">'+createLink+'</div></div><ul class="nlist">'+listRows()+'</ul>';
+}
+
+function sheetHTML(n){
+  var st = n.stats||{}, h = '', pb = numOf(n.cr)||0;
+  h += '<div class="bar" style="justify-content:space-between"><h1>'+esc(n.name)+'</h1><div class="bar"><a class="btn" href="#'+HK+'">К списку</a>'+(canAccessPc(n.id)?'<a class="btn" href="#'+HK+'/'+n.id+'/edit">Редактировать</a>':'')+'</div></div>';
+  if(n.tokenImage||n.image) h += '<img class="npc-sheet-image" src="'+escA(n.tokenImage||n.image)+'" alt="'+escA(n.name)+'">';
+  h += '<div class="bigstats"><div><span>БМ</span><b>'+dash(n.cr)+'</b></div><div><span>КД</span><b>'+dash(n.ac)+'</b></div><div><span>П. вним.</span><b>'+dash(passiveOf(n))+'</b></div><div><span>ХП</span><b>'+dash(n.hp)+'</b></div></div>';
+  h += '<table class="st sheet-stat-summary"><tr><td></td>'+STATS.map(function(s){ return '<td><b>'+s[1]+'</b></td>'; }).join('')+'</tr><tr><td>Знач.</td>'+STATS.map(function(s){ return '<td>'+dash(st[s[0]])+'</td>'; }).join('')+'</tr><tr><td>Мод.</td>'+STATS.map(function(s){ return '<td>'+fm(statModOf(n,s[0]))+'</td>'; }).join('')+'</tr></table>';
+  var sv = (n.saves||[]).map(function(k){ var s = STATS.filter(function(x){ return x[0]===k; })[0]; return (s?s[1]:k.toUpperCase())+' '+fm(saveBonus(n,k)); });
+  if(sv.length) h += '<p><b>Спасброски:</b> '+sv.join(', ')+'</p>';
+  var sk = (n.skills||[]).map(function(nm){ var s = SKILLS.filter(function(x){ return x[0]===nm; })[0]; return s ? esc(nm)+' '+fm(skillBonus(n,nm)) : ''; }).filter(Boolean);
+  if(sk.length) h += '<p><b>Навыки:</b> '+sk.join(', ')+'</p>';
+  LISTS.forEach(function(l){ if((n[l[0]]||[]).length) h += '<p><b>'+l[1]+':</b> '+n[l[0]].map(esc).join(', ')+'</p>'; });
+  if(n.mage){
+    var rows = ''; var cz0 = spellLinks((n.spells||{})[0]); if(cz0) rows += '<tr><td>Заг.</td><td><div class="spl">'+cz0+'</div></td></tr>';
+    for(var l=1;l<=9;l++){ var c = (n.slots||{})[l]||0; if(c){ var sp0 = spellLinks((n.spells||{})[l]); rows += '<tr><td>'+l+'</td><td>'+new Array(c+1).join('<span class="slot"></span>')+(sp0?'<div class="spl">'+sp0+'</div>':'')+'</td></tr>'; } }
+    h += '<div class="blk"><b>Ячейки заклинаний</b> <span class="note">СЛ спасброска: '+dash(n.dc)+'</span><table class="st">'+(rows||'<tr><td colspan="2" class="note">Не настроены</td></tr>')+'</table></div>';
+  }
+  if(n.desc) h += '<div class="blk"><b>Описание</b><p style="white-space:pre-wrap">'+esc(n.desc)+'</p></div>';
+  (n.abilities||[]).forEach(function(a){
+    var act = a.action ? '<span class="actbadge act-'+escA(a.action)+'">'+({d:'д',bd:'бд',r:'р'}[a.action]||'')+'</span>' : '';
+    h += '<div class="blk">'+act+'<b>'+esc(a.name||'Способность')+'</b>'+(a.tr?' <span class="note">'+a.trn+' '+(a.trp==='round'?'р/раунд':'р/день')+'</span> '+new Array((+a.trn||1)+1).join('<span class="slot"></span>'):'')+(a.rc&&(a.rcv||[]).length?' <span class="note">Перезарядка '+a.rcv.join(', ')+'</span>':'')+(a.note?'<div class="note" style="margin-top:5px">'+esc(a.note)+'</div>':'')+'<p style="white-space:pre-wrap;margin:6px 0 0">'+esc(a.text||'')+'</p></div>';
+  });
+  (n.attacks||[]).forEach(function(a){ var act = a.action ? '<span class="actbadge act-'+escA(a.action)+'">'+({d:'д',bd:'бд',r:'р'}[a.action]||'')+'</span>' : ''; h += '<div class="blk">'+act+'<b>'+esc(a.name||'Атака')+'</b>'+(a.hit?' <span class="note">на попадание '+esc(a.hit)+'</span>':'')+(a.note?'<div class="note" style="margin-top:5px">'+esc(a.note)+'</div>':'')+'<p style="white-space:pre-wrap;margin:6px 0 0">'+esc(a.text||'')+'</p></div>'; });
+  if((n.lactions||[]).length || n.la){
+    h += '<div class="blk"><b>Легендарные действия</b> <span class="note">очков ЛД: '+dash(n.la)+'</span>';
+    (n.lactions||[]).forEach(function(a){ h += '<div style="margin-top:8px"><b>'+esc(a.name||'Действие')+'</b> <span class="note">стоимость '+(a.cost||1)+'</span>'+(a.note?'<div class="note">'+esc(a.note)+'</div>':'')+(a.text?'<p style="white-space:pre-wrap;margin:4px 0 0">'+esc(a.text)+'</p>':'')+'</div>'; });
+    h += '</div>';
+  }
+  return h;
+}
+
+function F(path,label,val,cls){ return '<div class="fld"><label>'+label+'</label><input'+(cls?' class="'+cls+'"':'')+' data-p="'+path+'" value="'+escA(val==null?'':val)+'"></div>'; }
+function chip(path,v,label,on){ return '<button type="button" class="chip'+(on?' on':'')+'" data-tg="'+path+'" data-v="'+escA(v)+'">'+label+'</button>'; }
+function mspan(k,on){ var m = statModOf(ed,k); if(on && m!=null) m += (numOf(ed.cr)||0); return '<span data-mod="'+k+'">'+fm(m)+'</span>'; }
+function imageFileToData(file,maxDim,quality){
+  return new Promise(function(resolve,reject){
+    if(!file||!file.type||!file.type.startsWith('image/')){reject(new Error('Файл не является изображением'));return;}
+    var url=URL.createObjectURL(file),im=new Image();
+    im.onload=function(){URL.revokeObjectURL(url);var scale=Math.min(1,maxDim/Math.max(im.width,im.height)),w=Math.max(1,Math.round(im.width*scale)),h=Math.max(1,Math.round(im.height*scale)),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);resolve(c.toDataURL('image/jpeg',quality||0.82));};
+    im.onerror=function(){URL.revokeObjectURL(url);reject(new Error('Не удалось прочитать изображение'));};im.src=url;
+  });
+}
+function formHTML(){
+  var e = ed, h = '<div class="bar" style="justify-content:space-between"><h1>'+(edId?(HK==='pcs'?'Редактирование персонажа':'Редактирование NPC'):(HK==='pcs'?'Новый персонаж':'Новый NPC'))+'</h1><div class="bar"><button class="bigY" data-a="save">Сохранить</button><button data-a="cancel">Отмена</button>'+(edId&&isGM()?'<button class="small" data-a="del" style="color:var(--npc)">Удалить</button>':'')+'</div></div>';
+  h += '<p class="note" data-sheet-status role="status" hidden></p><div class="npc-edit-layout"><div class="npc-edit-main">';
+  h += '<div class="blk"><b>'+(HK==='pcs'?'Изображение персонажа':'Изображение NPC')+'</b><div class="fld"><label>Загрузить PNG / JPEG</label><input type="file" accept="image/png,image/jpeg,image/webp" data-image-upload="npc"><p class="note">Изображение автоматически уменьшится для хранения. '+((e.image||e.tokenImage)?'<img class="npc-sheet-image" src="'+escA(e.tokenImage||e.image)+'" alt="">':'')+'</p><button type="button" class="small" data-a="clearImage">Удалить изображение</button></div></div>' + F('name','Имя',e.name)+(HK==='pcs'?F('initiativeName','Имя в инициативе',e.initiativeName||e.name):'')+'<div class="grid sheet-primary-fields">'+F('cr','БМ',e.cr,'big')+F('ac','КД',e.ac,'big')+F('passiveOverride','Пассивная внимательность',passiveOf(e),'big')+F('initiative','Инициатива (модификатор)',initiativeModOf(e),'big')+F('hp','max ХП',e.hp,'big')+'</div>';
+  h += '<div class="fld"><label><input type="checkbox" data-p="mage" data-re="1" style="width:auto"'+(e.mage?' checked':'')+'> Маг</label></div>';
+  h += '<div class="fld"><label><input type="checkbox" data-p="showSpellInfo" style="width:auto"'+(e.showSpellInfo?' checked':'')+'> Показывать СЛ спасброска и модификатор атаки заклинанием в статблоке</label></div>';
+  if(!e.mage){ h += F('dc','СЛ спасброска от заклинаний',e.dc)+F('spellAtk','Мод. атаки закл.',e.spellAtk); }
+  if(e.mage){
+    h += '<div class="blk"><b>Ячейки заклинаний</b><div class="grid" style="margin-top:8px">';
+    for(var l=1;l<=9;l++){ h += '<div><label>Уровень '+l+'</label><select data-p="slots.'+l+'" data-num="1" data-re="1">'+[0,1,2,3,4].map(function(c){ return '<option value="'+c+'"'+(((e.slots||{})[l]||0)===c?' selected':'')+'>'+(c||'нет')+'</option>'; }).join('')+'</select></div>'; }
+    h += '</div>'+F('dc','СЛ спасброска от заклинаний',e.dc)+F('spellAtk','Мод. атаки закл.',e.spellAtk);
+    h += '<div class="fld"><label>Заговоры (по строке: Название | ссылка)</label><textarea rows="2" style="min-height:56px" data-p="spells.0">'+esc((e.spells||{})[0]||'')+'</textarea></div>';
+    for(var l2=1;l2<=9;l2++){ if(((e.slots||{})[l2]||0)>0) h += '<div class="fld"><label>Заклинания '+l2+' уровня (по строке: Название | ссылка)</label><textarea rows="2" style="min-height:56px" data-p="spells.'+l2+'">'+esc((e.spells||{})[l2]||'')+'</textarea></div>'; }
+    h += '</div>';
+  }
+  h += '<div class="blk"><b>Характеристики</b><table class="st"><tr><td></td><td>Значение</td><td>Модификатор</td></tr>'+STATS.map(function(s){ return '<tr><td>'+s[1]+'</td><td><input data-p="stats.'+s[0]+'" data-num="1" style="width:80px" value="'+escA((e.stats||{})[s[0]]==null?'':e.stats[s[0]])+'"></td><td>'+'<input data-p="modOverrides.'+s[0]+'" data-num="1" style="width:76px" value="'+escA(statModOf(e,s[0])==null?'':statModOf(e,s[0]))+'">'+'</td></tr>'; }).join('')+'</table></div>';
+  h += '<div class="fld"><label>Спасброски</label><div class="chips">'+STATS.map(function(s){ return chip('saves',s[0],s[1],(e.saves||[]).indexOf(s[0])>-1); }).join('')+'</div><div class="grid">'+(e.saves||[]).map(function(k){var st=STATS.filter(function(x){return x[0]===k;})[0];return '<div class="fld"><label>'+(st?st[1]:k)+' — итоговый бонус</label><input data-p="saveOverrides.'+k+'" data-num="1" value="'+escA(saveBonus(e,k)==null?'':saveBonus(e,k))+'"></div>';}).join('')+'</div></div>';
+  h += '<div class="fld"><label>Владение навыками</label><div class="chips">'+SKILLS.map(function(s){ return chip('skills',s[0],esc(s[0]),(e.skills||[]).indexOf(s[0])>-1); }).join('')+'</div><div class="grid">'+(e.skills||[]).map(function(nm){return '<div class="fld"><label>'+esc(nm)+' — итоговый бонус</label><input data-p="skillOverrides.'+escA(nm)+'" data-num="1" value="'+escA(skillBonus(e,nm)==null?'':skillBonus(e,nm))+'"></div>';}).join('')+'</div></div>';
+  h += '<div class="fld"><label>Описание</label><textarea data-p="desc">'+esc(e.desc||'')+'</textarea></div>';
+  e.abilities.forEach(function(a,i){
+    var P = 'abilities.'+i+'.';
+    h += '<div class="blk"><div class="bar" style="justify-content:space-between"><b>Способность</b><button class="small" data-move-ab="'+i+'" data-dir="-1" title="Вверх">↑</button><button class="small" data-move-ab="'+i+'" data-dir="1" title="Вниз">↓</button><button class="small" data-a="rmAb" data-i="'+i+'">Удалить</button></div>'+F(P+'name','Название',a.name)+'<div class="fld"><label>Тип действия</label><select data-p="'+P+'action"><option value="">—</option><option value="d"'+(a.action==='d'?' selected':'')+'>д — действие</option><option value="bd"'+(a.action==='bd'?' selected':'')+'>бд — бонусное действие</option><option value="r"'+(a.action==='r'?' selected':'')+'>р — реакция</option></select></div><div class="fld note-field"><label>Краткая заметка</label><textarea data-p="'+P+'note">'+esc(a.note||'')+'</textarea></div>'+'<div class="fld"><label>Текст способности</label><textarea data-p="'+P+'text">'+esc(a.text||'')+'</textarea></div>'
+      +'<div class="fld"><label><input type="checkbox" data-p="'+P+'tr" data-re="1" style="width:auto"'+(a.tr?' checked':'')+'> Трекер</label>'+(a.tr?'<select data-p="'+P+'trn" data-num="1">'+[1,2,3,4,5,6].map(function(c){ return '<option value="'+c+'"'+((+a.trn||1)===c?' selected':'')+'>'+c+' раз</option>'; }).join('')+'</select><select data-p="'+P+'trp"><option value="day"'+(a.trp!=='round'?' selected':'')+'>в день</option><option value="round"'+(a.trp==='round'?' selected':'')+'>за раунд</option></select>':'')+'</div>'
+      +'<div class="fld"><label><input type="checkbox" data-p="'+P+'rc" data-re="1" style="width:auto"'+(a.rc?' checked':'')+'> Перезарядка</label>'+(a.rc?'<div class="chips">'+[4,5,6].map(function(c){ return chip(P+'rcv',c,c,(a.rcv||[]).indexOf(c)>-1||(a.rcv||[]).indexOf(''+c)>-1); }).join('')+'</div>':'')+'</div></div>';
+  });
+  h += '<button data-a="addAb">Добавить способность</button>';
+  e.attacks.forEach(function(a,i){
+    var P = 'attacks.'+i+'.';
+    h += '<div class="blk"><div class="bar" style="justify-content:space-between"><b>Атака</b><button class="small" data-move-at="'+i+'" data-dir="-1" title="Вверх">↑</button><button class="small" data-move-at="'+i+'" data-dir="1" title="Вниз">↓</button><button class="small" data-a="rmAt" data-i="'+i+'">Удалить</button></div>'+F(P+'name','Название атаки',a.name)+F(P+'hit','На попадание',a.hit)+'<div class="fld"><label>Тип действия</label><select data-p="'+P+'action"><option value="">—</option><option value="d"'+(a.action==='d'?' selected':'')+'>д — действие</option><option value="bd"'+(a.action==='bd'?' selected':'')+'>бд — бонусное действие</option><option value="r"'+(a.action==='r'?' selected':'')+'>р — реакция</option></select></div><div class="fld note-field"><label>Краткая заметка</label><textarea data-p="'+P+'note">'+esc(a.note||'')+'</textarea></div><div class="fld"><label>Текст способности</label><textarea data-p="'+P+'text">'+esc(a.text||'')+'</textarea></div></div>';
+  });
+  h += ' <button data-a="addAt">Добавить атаку</button>';
+  h += '<div class="blk"><b>Легендарные действия</b><div class="fld"><label>Очков ЛД в пуле (обновляется в начале хода непися)</label><input type="number" min="0" data-p="la" data-num="1" style="width:120px" value="'+escA(e.la==null?'':e.la)+'"></div>';
+  (e.lactions||[]).forEach(function(a,i){
+    var P = 'lactions.'+i+'.';
+    h += '<div class="blk" style="background:var(--panel2)"><div class="bar" style="justify-content:space-between"><b>Действие</b><button class="small" data-a="rmLa" data-i="'+i+'">Удалить</button></div>'+F(P+'name','Название',a.name)+'<div class="fld"><label>Стоимость (очков ЛД)</label><select data-p="'+P+'cost" data-num="1">'+[1,2,3,4,5].map(function(c){ return '<option value="'+c+'"'+((+a.cost||1)===c?' selected':'')+'>'+c+'</option>'; }).join('')+'</select></div>'+'<div class="fld note-field"><label>Краткое описание (видно в статблоке)</label><textarea data-p="'+P+'note">'+esc(a.note||'')+'</textarea></div>'+'<div class="fld"><label>Полное описание (только в листе непися)</label><textarea data-p="'+P+'text">'+esc(a.text||'')+'</textarea></div></div>';
+  });
+  h += '<button data-a="addLa">Добавить легендарное действие</button></div>';
+  LISTS.forEach(function(l){
+    h += '<div class="fld"><label>'+l[1]+'</label><div class="chips">'+(e[l[0]]||[]).map(function(t,i){ return '<span class="tag">'+esc(t)+' <button style="all:unset;cursor:pointer;color:var(--muted)" data-a="rmTag" data-k="'+l[0]+'" data-i="'+i+'">×</button></span>'; }).join('')+'</div><input data-add="'+l[0]+'" placeholder="Впишите и нажмите Enter"></div>';
+  });
+  h += '</div><aside class="npc-edit-preview"><section class="blk npc-live-preview"><h2 style="margin-top:0">Предпросмотр боевого статблока</h2><p class="note">Так этот блок будет выглядеть на вкладке «Бой».</p><div id="npcStatPreview"><p class="note">Предпросмотр появится после загрузки формы.</p></div></section></aside></div>';
+  return h;
+}
+
+function bindSheet(R){
+  function editingHere(draft){
+    return draft && activeSheetDraft===draft && location.hash===draft.path;
+  }
+  function again(){ activeSheetDraft.dirty = true; renderNpc(); }
+  function refreshMods(){
+    var pb = numOf(ed.cr)||0;
+    Array.prototype.forEach.call(R.querySelectorAll('[data-mod]'), function(x){
+      var m = statModOf(ed,x.dataset.mod), c = x.closest('.chip');
+      if(c && c.classList.contains('on') && m!=null) m += pb;
+      x.textContent = fm(m);
+    });
+    var pv = R.querySelector('#pvv'); if(pv){ var pp = passiveOf(ed); pv.textContent = pp==null ? '—' : pp; }
+    Array.prototype.forEach.call(R.querySelectorAll('[data-p="passiveOverride"]'),function(x){if(ed.passiveOverride===''||ed.passiveOverride==null)x.value=passiveOf(ed)==null?'':passiveOf(ed);});
+    Array.prototype.forEach.call(R.querySelectorAll('[data-p="initiative"]'),function(x){if(ed.initiative===''||ed.initiative==null)x.value=initiativeModOf(ed)==null?'':initiativeModOf(ed);});
+    Array.prototype.forEach.call(R.querySelectorAll('[data-p^="saveOverrides."]'),function(x){var k=x.dataset.p.split('.')[1];if(!ed.saveOverrides||ed.saveOverrides[k]===''||ed.saveOverrides[k]==null)x.value=saveBonus(ed,k)==null?'':saveBonus(ed,k);});
+    Array.prototype.forEach.call(R.querySelectorAll('[data-p^="skillOverrides."]'),function(x){var k=x.dataset.p.slice('skillOverrides.'.length);if(!ed.skillOverrides||ed.skillOverrides[k]===''||ed.skillOverrides[k]==null)x.value=skillBonus(ed,k)==null?'':skillBonus(ed,k);});
+    var preview=R.querySelector('#npcStatPreview'); if(preview){try{preview.innerHTML=statHTML({id:'npc-preview',name:ed.name||'Название NPC',hp:ed.hp,used:{a:{},s:{},l:{},lock:{}}},ed);}catch(err){preview.innerHTML='<p class="note">Предпросмотр временно недоступен.</p>';}}
+  }
+  function onField(el){
+    activeSheetDraft.dirty = true;
+    var v = el.type==='checkbox' ? el.checked : el.value;
+    if(el.dataset.num) v = v==='' ? '' : +v;
+    setP(el.dataset.p, v);
+    var preview=R.querySelector('#npcStatPreview'); if(preview){try{preview.innerHTML=statHTML({id:'npc-preview',name:ed.name||'Название NPC',hp:ed.hp,used:{a:{},s:{},l:{},lock:{}}},ed);}catch(err){preview.innerHTML='<p class="note">Предпросмотр временно недоступен.</p>';}}
+    if(/^stats\./.test(el.dataset.p) || /^modOverrides\./.test(el.dataset.p) || el.dataset.p==='cr') refreshMods();
+    if(el.dataset.re) again();
+  }
+  R.addEventListener('input', function(e){
+    if(e.target.id==='npcQ'){ NQ = e.target.value; var ul = R.querySelector('.nlist'); if(ul) ul.innerHTML = listRows(); return; }
+    if(!editingHere(activeSheetDraft) || activeSheetDraft.pending) return;
+    if(e.target.dataset.add){
+      activeSheetDraft.addInputs[e.target.dataset.add] = e.target.value;
+      activeSheetDraft.dirty = true;
+    }
+    if(e.target.dataset.p && e.target.type!=='checkbox' && e.target.tagName!=='SELECT') onField(e.target);
+  });
+  R.addEventListener('change', function(e){
+    var draft = activeSheetDraft;
+    if(!editingHere(draft) || draft.pending) return;
+    if(e.target.dataset.imageUpload==='npc'){
+      var file = e.target.files && e.target.files[0];
+      if(!file) return;
+      var job = imageFileToData(file,420,0.82);
+      draft.imageJob = job;
+      updateSheetSaveUI(R,draft);
+      job.then(function(data){
+        if(sheetDrafts.get(draft.path)!==draft || draft.imageJob!==job) return;
+        draft.imageJob = null;
+        draft.data.image = data;
+        draft.message = '';
+        draft.dirty = true;
+        if(editingHere(draft)) renderNpc();
+      },function(err){
+        if(sheetDrafts.get(draft.path)!==draft || draft.imageJob!==job) return;
+        draft.imageJob = null;
+        draft.message = 'Не удалось загрузить изображение: '+err.message;
+        if(editingHere(draft)) updateSheetSaveUI(R,draft);
+      });
+      return;
+    }
+    if(e.target.dataset.p && (e.target.type==='checkbox' || e.target.tagName==='SELECT')) onField(e.target);
+  });
+  R.addEventListener('keydown', function(e){
+    if(e.key!=='Enter') return;
+    if(!editingHere(activeSheetDraft) || activeSheetDraft.pending) return;
+    var k = e.target.dataset && e.target.dataset.add, t = e.target.value && e.target.value.trim();
+    if(k && t){ e.preventDefault(); (ed[k] = ed[k]||[]).push(t); delete activeSheetDraft.addInputs[k]; again(); var n = R.querySelector('[data-add="'+k+'"]'); if(n) n.focus(); }
+  });
+  R.addEventListener('click', function(e){
+    var b = e.target.closest('button'); if(!b) return;
+    var draft = activeSheetDraft;
+    if(!editingHere(draft) || draft.pending) return;
+    if(b.dataset.tg){
+      var arr = getP(b.dataset.tg); if(!arr){ setP(b.dataset.tg, []); arr = getP(b.dataset.tg); }
+      var v = /^[0-9]+$/.test(b.dataset.v) ? +b.dataset.v : b.dataset.v, i = arr.indexOf(v);
+      if(i>-1) arr.splice(i,1); else arr.push(v);
+      b.classList.toggle('on'); again(); return;
+    }
+    var a = b.dataset.a, i = +b.dataset.i;
+    if(b.dataset.moveAb!=null){i=+b.dataset.moveAb;var j=i+(+b.dataset.dir);if(j>=0&&j<ed.abilities.length){var z=ed.abilities[i];ed.abilities[i]=ed.abilities[j];ed.abilities[j]=z;again();}return;}
+    if(b.dataset.moveAt!=null){i=+b.dataset.moveAt;var j=i+(+b.dataset.dir);if(j>=0&&j<ed.attacks.length){var z=ed.attacks[i];ed.attacks[i]=ed.attacks[j];ed.attacks[j]=z;again();}return;}
+    if(a==='clearImage'){ draft.imageJob=null; ed.image=''; ed.tokenImage=''; again(); }
+    else if(a==='addAb'){ ed.abilities.push({name:'',note:'',text:'',tr:false,trn:1,trp:'day',rc:false,rcv:[],action:''}); again(); }
+    else if(a==='rmAb'){ ed.abilities.splice(i,1); again(); }
+    else if(a==='addAt'){ ed.attacks.push({name:'',hit:'',note:'',text:'',action:''}); again(); }
+    else if(a==='rmAt'){ ed.attacks.splice(i,1); again(); }
+    else if(a==='addLa'){ (ed.lactions = ed.lactions||[]).push({name:'',cost:1,note:'',text:''}); again(); }
+    else if(a==='rmLa'){ ed.lactions.splice(i,1); again(); }
+    else if(a==='rmTag'){ ed[b.dataset.k].splice(i,1); again(); }
+    else if(a==='cancel'){
+      var id = edId;
+      sheetDrafts.delete(draft.path);
+      clearActiveSheet();
+      location.hash = id ? '#'+HK+'/'+id : '#'+HK;
+    }
+    else if(a==='del'){
+      if(!isGM()) return;
+      if(!confirm('Удалить этого NPC насовсем?')) return;
+      fdb.collection(cx.col).doc(edId).delete().then(function(){
+        if(sheetDrafts.get(draft.path)===draft) sheetDrafts.delete(draft.path);
+      }).catch(function(err){ alert('Не удалилось: '+err.message); });
+      clearActiveSheet(); location.hash = '#'+HK;
+    }
+    else if(a==='save'){
+      if(draft.imageJob) return;
+      if(!ed.name.trim()){ alert('Впишите имя'); return; }
+      var data = JSON.parse(JSON.stringify(ed)); if(HK==='pcs') data.initiativeName=String(data.initiativeName||data.name||'').trim()||data.name; delete data.id;
+      var kind = HK;
+      var ref = edId ? fdb.collection(cx.col).doc(edId) : fdb.collection(cx.col).doc();
+      draft.pending = true;
+      draft.message = 'Ожидаем подтверждения сохранения от базы…';
+      updateSheetSaveUI(R,draft);
+      ref.set(data).then(function(){
+        if(sheetDrafts.get(draft.path)!==draft) return;
+        var items = kind==='pcs' ? PCS : NPCS;
+        if(items && !items.some(function(item){return item.id===ref.id;})){
+          items.push(Object.assign({id:ref.id},data));
+        }
+        sheetDrafts.delete(draft.path);
+        if(editingHere(draft)){
+          clearActiveSheet();
+          location.hash = '#'+kind+'/'+ref.id;
+        }
+      }).catch(function(err){
+        if(sheetDrafts.get(draft.path)!==draft) return;
+        draft.pending = false;
+        draft.message = 'Не удалось сохранить: '+err.message;
+        if(editingHere(draft)) updateSheetSaveUI(R,draft);
+      });
+    }
+  });
+}
+bindSheet($('npcRoot')); bindSheet($('pcRoot'));

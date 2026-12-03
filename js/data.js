@@ -1,0 +1,62 @@
+var FBCFG = {apiKey:"AIzaSyByaQ0WsPeV-xsfVz5LgGOyZuYtwEkKYVY",authDomain:"dnd-campaign-7105f.firebaseapp.com",projectId:"dnd-campaign-7105f",storageBucket:"dnd-campaign-7105f.firebasestorage.app",messagingSenderId:"120428507727",appId:"1:120428507727:web:e5a16e16b216ddf281303a"};
+var STATS = [['тел','ТЕЛ'],['сил','СИЛ'],['лвк','ЛВК'],['инт','ИНТ'],['мдр','МДР'],['хар','ХАР']];
+var SKILLS = [['Акробатика','лвк'],['Анализ (Расследование)','инт'],['Атлетика','сил'],['Внимательность (Восприятие)','мдр'],['Выживание','мдр'],['Выступление','хар'],['Запугивание','хар'],['История','инт'],['Ловкость рук','лвк'],['Медицина','мдр'],['Обман','хар'],['Обращение с животными (Дрессировка)','мдр'],['Природа','инт'],['Проницательность','мдр'],['Религия','инт'],['Скрытность','лвк'],['Магия','инт'],['Убеждение','хар']];
+var LISTS = [['imm','Иммунитет'],['res','Сопротивление'],['vul','Уязвимость'],['lang','Языки']];
+var NPCS = null, PCS = null, COMBAT = null, user = null, authReady = false, ed = null, edId = null, npcParts = ['npc'], fdb = null, fauth = null, unsubs = [], fbErr = '', qSig = '';
+var KINDS = {npc:{h:'npc',col:'npcs',root:'npcRoot',title:'NPC'}, pcs:{h:'pcs',col:'pcs',root:'pcRoot',title:'Игровые персонажи'}}, cx = KINDS.npc, HK = 'npc';
+var sheetDrafts = new Map(), activeSheetDraft = null, sheetErrors = {};
+function kdata(){ return cx.h==='pcs' ? PCS : NPCS; }
+function mod(v){ return (v===''||v==null||isNaN(v)) ? null : Math.floor((+v-10)/2); }
+function plus(m,b){ return m==null ? null : m+b; }
+function fm(n){ return n==null ? '—' : (n>=0 ? '+'+n : ''+n); }
+function dash(x){ return (x==null||x==='') ? '—' : esc(x); }
+function blank(){ return {name:'',initiativeName:'',initiative:'',passiveOverride:'',modOverrides:{},saveOverrides:{},skillOverrides:{},cr:'',mage:false,dc:'',spellAtk:'',showSpellInfo:false,la:'',lactions:[],spells:{},slots:{},stats:{},saves:[],ac:'',hp:'',desc:'',abilities:[],skills:[],attacks:[],imm:[],res:[],vul:[],lang:[],image:'',tokenImage:''}; }
+function setP(path,val){ var k = path.split('.'), o = ed; for(var i=0;i<k.length-1;i++){ if(o[k[i]]==null) o[k[i]] = {}; o = o[k[i]]; } o[k[k.length-1]] = val; }
+function getP(path){ return path.split('.').reduce(function(o,k){ return o==null ? o : o[k]; }, ed); }
+function skillBonus(n,name){
+  var ov=n&&n.skillOverrides&&n.skillOverrides[name]; if(ov!==''&&ov!=null&&!isNaN(+ov)) return +ov;
+  var s = SKILLS.filter(function(x){ return x[0]===name; })[0]; if(!s) return null;
+  var m = statModOf(n,s[1]); if(m==null) return null;
+  return m + ((n.skills||[]).indexOf(name)>-1 ? (numOf(n.cr)||0) : 0);
+}
+function saveBonus(n,k){ var ov=n&&n.saveOverrides&&n.saveOverrides[k]; if(ov!==''&&ov!=null&&!isNaN(+ov)) return +ov; var m=statModOf(n,k); return m==null?null:m+(numOf(n.cr)||0); }
+function passiveOf(n){ var ov=n&&n.passiveOverride; if(ov!==''&&ov!=null&&!isNaN(+ov)) return +ov; var b = skillBonus(n,'Внимательность (Восприятие)'); return b==null ? null : 10+b; }
+function spellLinks(t){
+  return String(t||'').split('\n').map(function(l){
+    l = l.trim(); if(!l) return '';
+    var m = l.match(/^\[([^\]]+)\]\((https?:[^)\s]+)\)$/), name, url = '';
+    if(m){ name = m[1]; url = m[2]; } else { var q = l.split('|'); name = q[0].trim(); url = (q[1]||'').trim(); if(!/^https?:/i.test(url)) url = ''; }
+    return url ? '<a class="spl-a" href="'+escA(url)+'" target="_blank" rel="noopener">'+esc(name)+'</a>' : '<span class="spl-a">'+esc(name)+'</span>';
+  }).filter(Boolean).join('');
+}
+function skillsLine(n){ return (n.skills||[]).map(function(nm){ var b = skillBonus(n,nm); return b==null ? '' : esc(nm)+' '+fm(b); }).filter(Boolean).join(', '); }
+function docs(sn){ return sn.docs.map(function(d){ var o = d.data(); o.id = d.id; return o; }); }
+function listen(q,cb,onError,options){
+  var error=onError || function(err){ fbErr = err.message; route(); };
+  unsubs.push(options?q.onSnapshot(options,cb,error):q.onSnapshot(cb,error));
+}
+function sheetLoadError(kind){
+  return function(err){
+    sheetErrors[kind] = err.message;
+    var parts = location.hash.slice(1).split('/');
+    if(parts[0]===kind) renderNpc(parts);
+  };
+}
+function refreshAll(){
+  syncPlayerCharacters();
+  linkRecoveredNpcs();
+  if(window.refreshTokenNpcSelect) window.refreshTokenNpcSelect();
+  render();
+  var h = location.hash.slice(1);
+  if(user && !ed && (h.indexOf('npc')===0 || h.indexOf('pcs')===0)) renderNpc(h.split('/'));
+  if(!isGM()) renderQueue();
+  if(user && isGM() && h.split('?')[0]==='settings/statblock') renderSettings();
+  if(user && !editing && /^wiki-/.test(h)) renderDoc();
+}
+function seedLore(){
+  if(!isGM()) return;
+  var old = {}; try{ old = JSON.parse(localStorage.getItem('dnd-lore-v1')||'{}')||{}; }catch(e){}
+  ['ket','imp'].forEach(function(k){
+    if(LORE[k]==null && !loreDrafts.has(k) && old[k]) fdb.collection('lore').doc(k).set({text:old[k]}).catch(function(){});
+  });
+}

@@ -1,0 +1,473 @@
+var KEY = 'dnd-initiative-v1';
+var NPC_LOCAL_FIELDS=['hp','tags','a','s','l','lock'];
+function npcLocalPrefix(fightId){return KEY+'-npc:'+encodeURIComponent(fightId)+':';}
+function npcLocalKey(fightId,id,field){return npcLocalPrefix(fightId)+encodeURIComponent(id)+':'+field;}
+function readNpcLocalFields(creature,fightId){
+  if(!fightId || creature.pc) return;
+  NPC_LOCAL_FIELDS.forEach(function(field){
+    try{
+      var raw=localStorage.getItem(npcLocalKey(fightId,creature.id,field));
+      if(raw===null) return;
+      var value=JSON.parse(raw);
+      if(field==='hp' || field==='tags') creature[field]=value;
+      else (creature.used||(creature.used={}))[field]=value;
+    }catch(e){}
+  });
+}
+function saveNpcLocalField(creature,field){
+  if(creature.pc) return;
+  var value=field==='hp'||field==='tags'?creature[field]:creature.used[field];
+  try{localStorage.setItem(npcLocalKey(S.fightId,creature.id,field),JSON.stringify(value));}catch(e){}
+}
+function discardNpcLocalFields(fightId){
+  var prefix=npcLocalPrefix(fightId);
+  try{
+    for(var i=localStorage.length-1;i>=0;i--){
+      var key=localStorage.key(i);
+      if(key && key.startsWith(prefix)) localStorage.removeItem(key);
+    }
+  }catch(e){}
+}
+// ===== СПИСОК СОСТОЯНИЙ: правьте здесь (каждое в кавычках, через запятую) =====
+var BASE = ['Ослеплён','Очарован','Оглох','Испуган','Схвачен','Недееспособен','Невидим','Парализован','Окаменел','Отравлен','Лежит ничком','Опутан','Ошеломлён','Без сознания','Истощение','Замедлен','Ускорен','Концентрация','Благословлён','Горит'];
+// ===== ПОДСКАЗКИ ДЛЯ ПОЛЯ «ЗАМЕТКА К СОСТОЯНИЮ»: правьте здесь =====
+var NOTES = ['1 мин','10 мин','до конца сл. хода','до начала сл. хода'];
+var STATE_LIST = BASE.slice();
+var STATE_DESCRIPTIONS = {};
+var STAT_ORDER_DEFAULT=['header','hp','ministats','saves','skills','actions','legendary','spells','defenses'];
+var STAT_ORDER=STAT_ORDER_DEFAULT.slice(), settingsOrderDraft=null;
+var PC_NAMES = []; // Игроки подгружаются из коллекции pcs в Firestore
+function newFightId(){ return 'fight-'+Date.now()+'-'+Math.random().toString(36).slice(2,9); }
+
+function fresh(){
+  return {
+    creatures: [],
+    custom: [], npcs: {}, turn: null, round: 1, seq: 0, fightId:newFightId()
+  };
+}
+function load(){
+  try{ var s = localStorage.getItem(KEY); if(s){ var d = JSON.parse(s); if(d && d.creatures){
+      d.creatures.forEach(function(c){ c.tags = (c.tags||[]).map(function(t){ return typeof t==='string' ? {t:t,note:''} : t; }); if(c.name==='Амелия') c.name='Омела'; });
+      // Старые заранее зашитые имена игроков больше не участвуют в инициативе.
+      d.creatures = d.creatures.filter(function(c){ return !c.pc || !!c.pcId; });
+      d.creatures.forEach(function(c){readNpcLocalFields(c,d.fightId);});
+      if(!d.npcs) d.npcs = {};
+      return d;
+    } } }catch(e){}
+  return fresh();
+}
+function saveLocalCombat(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+function saveCombatChange(){
+  saveLocalCombat();
+  pushCombat();
+}
+function renderCombatChange(){
+  saveCombatChange();
+  render();
+}
+var S = load();
+if(!S.fightId) S.fightId = newFightId();
+window.addEventListener('storage',function(event){
+  if(!isGM() || !event.key || event.newValue===null) return;
+  var prefix=npcLocalPrefix(S.fightId);
+  if(!event.key.startsWith(prefix)) return;
+  var id=decodeURIComponent(event.key.slice(prefix.length).split(':')[0]);
+  var creature=find(id);
+  if(creature && !creature.pc){readNpcLocalFields(creature,S.fightId);render();}
+});
+
+var $ = function(id){return document.getElementById(id);};
+function esc(t){var d=document.createElement('div');d.textContent=t;return d.innerHTML;}
+function find(id){return S.creatures.filter(function(c){return c.id===id;})[0];}
+
+function tagHTML(t,i,r,ro){
+  var rr = r==null ? S.round : r;
+  var d = '', cls = 'tag';
+  if(t.dur==='inf'){ d = '<span class="tn dinf">бессрочно</span>'; cls += ' inf'; }
+  else if(t.dur!=null && t.dur!==''){
+    var left = t.start + t.dur - rr;
+    if(left<=0){ d = '<span class="tn dend">срок вышел, снять</span>'; cls += ' expired'; }
+    else d = '<span class="tn">осталось '+left+' из '+t.dur+' р.</span>';
+  }
+  if(t.note || d) cls += ' has-note';
+  return (ro ? '<span class="'+cls+'">' : '<button class="'+cls+'" data-act="tag" data-i="'+i+'" title="Снять состояние">')+'<span class="tt">'+esc(t.t)+'</span>'+(t.note?'<span class="tn">* '+esc(t.note)+'</span>':'')+d+(ro?'</span>':'</button>');
+}
+var GM_UIDS = ['CJwMZ3ABF7OLYhLL3iMRQ5TTBBy2','dAABeaA114agerkZdP8BPqTMPLF2'];
+var PLAYER_PC_IDS = {
+  'aleksastar17@gmail.com':'ZfiEOtNpTfp1QiK75o55',
+  'v.timokhina.m@gmail.com':'8bJGxbQt7KQl2MCsCCBd',
+  'kertis1703@mail.ru':'6DT3nSGHONtMBRtg0T6B',
+  'bystrikova97@list.ru':'EQxIwaL6uTF5YCNDV2ds'
+};
+function isGM(){ return typeof user!=='undefined' && !!user && GM_UIDS.indexOf(user.uid)!==-1; }
+function playerPcId(){ return user && user.email ? (PLAYER_PC_IDS[String(user.email).toLowerCase()]||'') : ''; }
+function isPlayer(){ return !!playerPcId(); }
+function canAccessPc(id){ return isGM() || (!!playerPcId() && String(id)===playerPcId()); }
+function visibleCombatCreatures(){ return COMBAT&&Array.isArray(COMBAT.creatures)?COMBAT.creatures:[]; }
+function dashS(x){ return (x==null||x==='') ? '—' : esc(x); }
+function numOf(x){ var m = String(x==null?'':x).match(/-?\d+/); return m ? +m[0] : null; }
+function npcOf(c){ return (c.npcId && typeof NPCS!=='undefined' && NPCS) ? NPCS.filter(function(x){ return x.id===c.npcId; })[0] : null; }
+function pcOf(c){ return (c && c.pc && c.pcId && typeof PCS!=='undefined' && Array.isArray(PCS)) ? PCS.filter(function(x){ return x.id===c.pcId; })[0] : null; }
+function statModOf(n,k){ var ov=n&&n.modOverrides&&n.modOverrides[k]; return ov!==''&&ov!=null&&!isNaN(+ov)?+ov:mod((n&&n.stats||{})[k]); }
+function initiativeModOf(n){ var ov=n&&n.initiative; return ov!==''&&ov!=null&&!isNaN(+ov)?+ov:statModOf(n,'лвк'); }
+function dexModOf(c){
+  var src=c&&c.pc?pcOf(c):npcOf(c);
+  return src ? initiativeModOf(src) : (c && typeof c.sharedInitMod==='number' ? c.sharedInitMod : null);
+}
+function initiativeTotal(c){ var roll=(c.init===''||c.init==null||isNaN(+c.init))?null:+c.init, dm=dexModOf(c); return roll==null?null:roll+(dm==null?0:dm); }
+function syncPlayerCharacters(){
+  if(!isGM() || !Array.isArray(PCS)) return;
+  var people=new Map(PCS.map(function(p){return [p.id,p];}));
+  var present=new Set();
+  S.creatures=S.creatures.filter(function(c){
+    if(!c.pc) return true;
+    var person=people.get(c.pcId);
+    if(!person) return !!S.turn && c.active;
+    c.name=initiativeName(person);
+    present.add(person.id);
+    return true;
+  });
+  PCS.forEach(function(person){
+    if(!present.has(person.id)){
+      S.creatures.push({id:'pc-'+person.id,pc:true,pcId:person.id,name:initiativeName(person),init:'',active:true,tags:[]});
+    }
+  });
+}
+function initiativeName(person){return String(person.initiativeName||person.name||'Без имени').trim()||'Без имени';}
+function extraHTML(c){
+  var N = isGM() ? npcOf(c) : null; if(!N) return '';
+  var mx = numOf(N.hp);
+  var cd = (N.abilities||[]).filter(function(a){ return a.rc && (a.rcv||[]).length; }).map(function(a){ return '<span class="tag has-note"><span class="tt">'+esc(a.name||'Способность')+'</span><span class="tn">перезарядка '+a.rcv.join(', ')+'</span></span>'; }).join('');
+  return '<div class="extra">КД <b>'+esc(N.ac||'—')+'</b><span>ХП <input type="number" data-hpid="'+c.id+'" data-act="hp" value="'+(c.hp==null?'':c.hp)+'"> / <b>'+(mx==null?'—':mx)+'</b></span><span>Урон <input type="number" data-act="dmg" placeholder="0"></span>'+cd+'</div>';
+}
+function hpPct(cur,mx){ if(!mx || cur===''||cur==null||isNaN(cur)) return 0; return Math.max(0,Math.min(100,Math.round(cur/mx*100))); }
+function hpColor(p){ return p>50 ? 'var(--pc)' : p>25 ? 'var(--brass)' : 'var(--npc)'; }
+function spellInfo(N){ var parts=[]; if(N.showSpellInfo || N.mage){ if(N.dc!==''&&N.dc!=null) parts.push('<span>СЛ закл. <b>'+esc(N.dc)+'</b></span>'); if(N.spellAtk!==''&&N.spellAtk!=null) parts.push('<span>Мод. атаки закл. <b>'+esc(N.spellAtk)+'</b></span>'); } return parts.join(''); }
+function statHTML(c,N){
+  var u=c.used||(c.used={}), mx=numOf(N.hp); if(!u.a)u.a={}; if(!u.s)u.s={}; if(!u.l)u.l={}; mx=numOf(N.hp), avatar=N.tokenImage||N.image||'', blocks={};
+  blocks.header='<a href="#'+(c.pc?'pcs':'npc')+'/'+N.id+'" target="_blank" rel="noopener" style="color:var(--text);font-size:18px;font-weight:700;display:flex;align-items:center" title="Открыть лист персонажа">'+(avatar?'<img class="npc-mini" src="'+escA(avatar)+'">':'')+esc(c.name)+'</a>';
+  blocks.hp='<div class="hpbox"><div class="hpcell"><span>Max ХП</span><b>'+(mx==null?'—':mx)+'</b></div><div class="hpcell cur"><span>Текущие ХП</span><input type="number" data-hpid="'+c.id+'" data-act="hp" value="'+(c.hp==null?'':c.hp)+'"></div><div class="hpcell dmg"><span>Урон</span><input class="damage" type="number" data-act="dmg" placeholder="0"></div><div class="hpbar"><i data-hpbar="'+c.id+'" style="width:'+hpPct(c.hp,mx)+'%;background:'+hpColor(hpPct(c.hp,mx))+'"></i></div></div>';
+  var mini='<div class="ministats"><div><span>КД</span><b>'+esc(N.ac||'—')+'</b></div><div><span>БМ</span><b>'+dashS(N.cr)+'</b></div><div><span>П. вним.</span><b>'+dashS(passiveOf(N))+'</b></div>';
+  if(!N.mage&&spellInfo(N)) mini+='<div><span>СЛ закл.</span><b>'+dashS(N.dc)+'</b></div><div><span>Атака закл.</span><b>'+dashS(N.spellAtk)+'</b></div>';
+  blocks.ministats=mini+'</div>';
+  var sk=skillsLine(N), sv=(N.saves||[]).map(function(k){var st=STATS.filter(function(x){return x[0]===k;})[0];return (st?st[1]:k.toUpperCase())+' '+fm(saveBonus(N,k));});
+  blocks.saves=sv.length?'<p style="margin:8px 0 0"><b>Спасброски:</b> '+sv.join(', ')+'</p>':'';
+  blocks.skills=sk?'<p style="margin:8px 0 0"><b>Навыки:</b> '+sk+'</p>':'';
+  var ab='';
+  (N.abilities||[]).forEach(function(a,i){
+    if(!a.tr&&!a.note&&!a.name&&!a.text)return;
+    var n=+a.trn||1, used=u.a[i]||0, cells='', period=a.trp==='round'?'р/раунд':'р/день', lk=!!(u.lock&&u.lock[i]);
+    if(a.tr)for(var k=0;k<n;k++)cells+='<span class="slot'+(k<used?' used':'')+'" data-su="a" data-i="'+i+'" data-k="'+k+'"></span>';
+    var act=a.action?'<span class="actbadge act-'+escA(a.action)+'">'+({d:'д',bd:'бд',r:'р'}[a.action]||'')+'</span>':'';
+    var uses=''; if(a.tr){uses=' <span class="note">'+n+' '+period+'</span> '+cells; if(a.trp==='round') uses+=' <button type="button" class="lockbtn'+(lk?' on':'')+'" data-lock="'+i+'" title="'+(lk?'Заблокировано от автосброса. Нажми, чтобы разблокировать':'Заблокировать от автосброса в начале раунда')+'">'+(lk?'🔒':'🔓')+'</button>'; }
+    ab+='<p style="margin:8px 0 0">'+act+'<b>'+esc(a.name||'Способность')+'</b>'+uses+(a.note?'<br><span class="note">'+esc(a.note)+'</span>':'')+'</p>';
+  });
+  (N.attacks||[]).forEach(function(a){
+    var act=a.action?'<span class="actbadge act-'+escA(a.action)+'">'+({d:'д',bd:'бд',r:'р'}[a.action]||'')+'</span>':'';
+    ab+='<p style="margin:8px 0 0">'+act+'<b>'+esc(a.name||'Атака')+'</b>'+(a.hit?' <span class="note">'+esc(a.hit)+'</span>':'')+(a.note?'<br><span class="note">'+esc(a.note)+'</span>':'')+'</p>';
+  });
+  blocks.actions=ab?'<hr class="sep">'+ab:'';
+  var la='';
+  if((N.lactions||[]).length||numOf(N.la)){
+    var totL=numOf(N.la)||0,usedL=(u.l||{})[0]||0,leftL=Math.max(0,totL-usedL),cellsL='';
+    for(var q=0;q<totL;q++)cellsL+='<span class="slot'+(q<usedL?' used':'')+'" data-su="l" data-i="0" data-k="'+q+'"></span>';
+    la='<hr class="sep"><div class="spellhead"><b>Легендарные действия</b><div class="dcbox"><span>Очки ЛД</span><b>'+leftL+'/'+totL+'</b></div></div>'+(totL?'<div style="margin-bottom:6px">'+cellsL+'</div>':'');
+    (N.lactions||[]).forEach(function(a,i){var cost=+a.cost||1,dis=leftL<cost;la+='<button type="button" class="la-act'+(dis?' dis':'')+'" data-la="'+i+'" title="'+(dis?'Не хватает очков':'Применить: −'+cost+' ОЛД')+'"><span class="cost">−'+cost+'</span><b>'+esc(a.name||'Действие')+'</b>'+(a.note?'<span class="note">'+esc(a.note)+'</span>':'')+'</button>';});
+  }
+  blocks.legendary=la;
+  var spell='';
+  if(N.mage){
+    var rows='';
+    for(var l=1;l<=9;l++){var cnt=(N.slots||{})[l]||0;if(!cnt)continue;var us=u.s[l]||0,cl='';for(var k=0;k<cnt;k++)cl+='<span class="slot'+(k<us?' used':'')+'" data-su="s" data-i="'+l+'" data-k="'+k+'"></span>';var sp=spellLinks((N.spells||{})[l]);rows+='<tr><td>'+l+'</td><td>'+cl+(sp?'<div class="spl">'+sp+'</div>':'')+'</td></tr>';}
+    var cz=spellLinks((N.spells||{})[0]);if(cz)rows='<tr><td>Заг.</td><td><div class="spl">'+cz+'</div></td></tr>'+rows;
+    if(rows||spellInfo(N))spell='<hr class="sep"><div class="spellblock"><div class="spellhead"><b>Ячейки заклинаний</b>'+(spellInfo(N)?'<div class="spellparams">'+spellInfo(N)+'</div>':'')+'</div>'+(rows?'<table class="st">'+rows+'</table>':'')+'</div>';
+  }else if(spellInfo(N))spell='<div class="spellblock spellblock-small"><div class="spellparams">'+spellInfo(N)+'</div></div>';
+  blocks.spells=N.mage?spell:'';
+  var def='';[['imm','Иммунитет'],['res','Сопротивление'],['vul','Уязвимость']].forEach(function(l){if((N[l[0]]||[]).length)def+='<p style="margin:8px 0 0"><b>'+l[1]+':</b> '+N[l[0]].map(esc).join(', ')+'</p>';});
+  blocks.defenses=def;
+  var order=Array.isArray(STAT_ORDER)?STAT_ORDER.slice():STAT_ORDER_DEFAULT.slice(), h='<div class="blk" data-id="'+c.id+'">';
+  order.forEach(function(k){if(blocks[k])h+=blocks[k];});
+  return h+'</div>';
+}
+
+function renderStat(){
+  var cur = '', rest = '';
+  if(isGM()) S.creatures.forEach(function(c){
+    if(!c.active) return;
+    var N = npcOf(c); if(!N) return;
+    if(c.id===S.turn) cur = statHTML(c,N); else rest += statHTML(c,N);
+  });
+  $('stat').innerHTML = cur || '<div class="placeholder">Здесь появится статблок непися, когда подойдёт его ход</div>';
+  $('statAll').innerHTML = rest || '<p class="note">Статблоки неписей, добавленных в бой из базы, будут здесь.</p>';
+}
+function render(){
+  document.body.classList.toggle('guest', !isGM());
+  var present = S.creatures.filter(function(c){return c.active;});
+  var initCounts = {};
+  present.forEach(function(c){ var v=initiativeTotal(c), dm=dexModOf(c); if(v!=null){ var k=String(v)+'|'+String(dm==null?0:dm); initCounts[k]=(initCounts[k]||0)+1; } });
+  var tiedIds = {};
+  present.forEach(function(c){ var v=initiativeTotal(c), dm=dexModOf(c), k=String(v)+'|'+String(dm==null?0:dm); if(v!=null && initCounts[k]>1) tiedIds[c.id]=true; });
+  var html = present.map(function(c){
+    var cls = 'row' + (c.pc?'':' npc') + (S.turn===c.id?' current':'') + (tiedIds[c.id]?' tie':'');
+    return '<li class="'+cls+'" data-id="'+c.id+'">'+
+      '<span class="name">'+esc(c.name)+'<small>'+(c.pc?'игрок':'НПС')+'</small> '+
+        '<button class="del" data-act="del" title="'+(c.pc?'Убрать из боя (нет на игре)':'Удалить')+'" aria-label="Убрать">×</button></span>'+
+      '<div class="init-wrap"><input class="init" type="number" data-act="init" value="'+esc(String(c.init))+'" placeholder="Бросок" aria-label="Бросок инициативы"><small class="init-total">'+(initiativeTotal(c)==null?'':(fm(dexModOf(c)==null?0:dexModOf(c))+' = '+initiativeTotal(c)))+'</small></div>'+
+      '<div class="tags">'+c.tags.map(function(t,i){ return tagHTML(t,i); }).join('')+'</div>'+extraHTML(c)+
+    '</li>';
+  }).join('');
+  $('list').innerHTML = html || '<li class="empty">Список пуст</li>';
+  $('round').textContent = S.round;
+
+  var keepWho = $('who').value;
+  var away = S.creatures.filter(function(c){return c.pc && !c.active;});
+  $('absent').innerHTML = away.length ? '<span>Нет на игре:</span>' + away.map(function(c){return '<button data-back="'+c.id+'" title="Вернуть в бой">+ '+esc(c.name)+'</button>';}).join('') : '';
+  $('who').innerHTML = present.map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+'</option>';}).join('');
+  if(keepWho && find(keepWho)) $('who').value = keepWho;
+
+
+  renderStat();
+  if(typeof renderFightMini==='function') renderFightMini();
+}
+
+function setHp(c,v,src){
+  c.hp = v; saveNpcLocalField(c,'hp'); saveLocalCombat();
+  var Nn = npcOf(c), mxx = Nn ? numOf(Nn.hp) : null, pp = hpPct(v,mxx);
+  Array.prototype.forEach.call(document.querySelectorAll('[data-hpbar="'+c.id+'"]'), function(b){ b.style.width = pp+'%'; b.style.background = hpColor(pp); });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-hpid="'+c.id+'"]'), function(x){ if(x!==src) x.value = v; });
+}
+function onTrkInput(e){
+  if(!isGM()) return;
+  var t = e.target, act = t.dataset.act;
+  if(act==='init'){ var li = t.closest('li'), c=li&&find(li.dataset.id); if(c){ if(!canEditSharedCombat()){t.value=c.init;return;} c.init = t.value; var dm=dexModOf(c); var total=initiativeTotal(c); var out=li.querySelector('.init-total'); if(out) out.textContent=total==null?'':(fm(dm==null?0:dm)+' = '+total); saveCombatChange(); } }
+  else if(act==='hp'){ var c = find(t.dataset.hpid); if(c) setHp(c, t.value==='' ? '' : +t.value, t); }
+}
+function onTrkKey(e){
+  if(!isGM()) return;
+  if(e.key==='Enter' && e.target.dataset.act==='init'){
+    e.preventDefault();
+    if(!canEditSharedCombat()) return;
+    sortInitiative(); reorderInitiativeDOM(); saveCombatChange();
+    var inputs = Array.prototype.slice.call(document.querySelectorAll('#list input.init'));
+    var nextEmpty = inputs.filter(function(i){ return i.value===''; })[0];
+    if(nextEmpty) nextEmpty.focus(); else e.target.blur();
+    return;
+  }
+  if(e.key!=='Enter' || e.target.dataset.act!=='dmg') return;
+  var box = e.target.closest('[data-id]'), c = box && find(box.dataset.id), d = e.target.value;
+  if(c) readNpcLocalFields(c,S.fightId);
+  if(!c || d==='' || isNaN(d) || c.hp===''|| c.hp==null) return;
+  var N = npcOf(c), mx = N ? numOf(N.hp) : null, v = c.hp - (+d);
+  if(v<0) v = 0; if(mx!=null && v>mx) v = mx;
+  c.hp = v; saveNpcLocalField(c,'hp'); saveLocalCombat(); render();
+}
+$('list').addEventListener('input', onTrkInput);
+$('stat').addEventListener('input', onTrkInput);
+$('list').addEventListener('keydown', onTrkKey);
+$('stat').addEventListener('keydown', onTrkKey);
+function onSlot(e){
+  if(!isGM()) return;
+  var box = e.target.closest('[data-id]'), c = box && find(box.dataset.id); if(!c) return;
+  readNpcLocalFields(c,S.fightId);
+  var u = c.used || (c.used = {a:{},s:{}}), N = npcOf(c);
+  var lb = e.target.closest('.lockbtn');
+  if(lb){ u.lock = u.lock || {}; u.lock[lb.dataset.lock] = !u.lock[lb.dataset.lock]; saveNpcLocalField(c,'lock'); saveLocalCombat(); renderStat(); return; }
+  var la = e.target.closest('.la-act');
+  if(la){
+    var act = N && (N.lactions||[])[+la.dataset.la]; if(!act) return;
+    u.l = u.l || {}; var usedL = u.l[0]||0, total = numOf(N.la)||0, cost = +act.cost||1;
+    if(total-usedL>=cost){ u.l[0] = usedL+cost; saveNpcLocalField(c,'l'); saveLocalCombat(); renderStat(); }
+    return;
+  }
+  var sl = e.target.closest('.slot'); if(!sl) return;
+  var m = (u[sl.dataset.su] = u[sl.dataset.su] || {}), i = sl.dataset.i, k = +sl.dataset.k, cur = m[i]||0;
+  m[i] = (cur===k+1) ? k : k+1; saveNpcLocalField(c,sl.dataset.su); saveLocalCombat(); renderStat();
+}
+$('stat').addEventListener('click', onSlot);
+$('statAll').addEventListener('click', onSlot);
+$('statAll').addEventListener('input', onTrkInput);
+$('statAll').addEventListener('keydown', onTrkKey);
+$('absent').addEventListener('click', function(e){
+  if(!isGM() || !canEditSharedCombat()) return;
+  var b = e.target.closest('button'); if(!b) return;
+  var c = find(b.dataset.back); if(c){ c.active = true; renderCombatChange(); }
+});
+$('list').addEventListener('click', function(e){
+  if(!isGM()) return;
+  var b = e.target.closest('button'); if(!b) return;
+  var li = b.closest('li'), c=li&&find(li.dataset.id);
+  if(!c) return;
+  if(b.dataset.act==='tag'){
+    if(c.pc && !canEditSharedCombat()) return;
+    c.tags.splice(+b.dataset.i,1);
+    if(c.pc) renderCombatChange();
+    else {saveNpcLocalField(c,'tags');saveLocalCombat();render();}
+  }
+  if(b.dataset.act==='del'){
+    if(!canEditSharedCombat()) return;
+    if(S.turn===c.id){
+      var act = S.creatures.filter(function(x){ return x.active; });
+      var idx = act.map(function(x){ return x.id; }).indexOf(c.id);
+      var next = act.length>1 ? act[(idx+1)%act.length] : null;
+      if(next && idx===act.length-1){ S.round++; resetRoundTrackers(); }
+      S.turn = next ? next.id : null; if(S.turn) startOfTurn(S.turn);
+    }
+    if(c.pc){ c.active = false; c.init = ''; c.tags = []; }
+    else { S.creatures = S.creatures.filter(function(x){return x!==c;}); }
+    renderCombatChange();
+  }
+});
+
+function startOfTurn(id){
+  var c=find(id);
+  if(c && c.used){c.used.l={};saveNpcLocalField(c,'l');}
+}
+function resetRoundTrackers(){
+  S.creatures.forEach(function(c){
+    var n=npcOf(c);
+    if(!n) return;
+    readNpcLocalFields(c,S.fightId);
+    if(!c.used || !c.used.a) return;
+    (n.abilities||[]).forEach(function(a,i){
+      if(a.tr && a.trp==='round' && !(c.used.lock && c.used.lock[i])) c.used.a[i]=0;
+    });
+    saveNpcLocalField(c,'a');
+  });
+}
+function val(c){ var n=initiativeTotal(c); return n==null ? -Infinity : n; }
+function sortInitiative(){
+  var oldOrder=S.creatures.slice();
+  S.creatures.sort(function(a,b){
+    if(a.active!==b.active)return a.active?-1:1;
+    var d=val(b)-val(a); if(d && !isNaN(d)) return d;
+    var am=dexModOf(a), bm=dexModOf(b); am=am==null?0:am; bm=bm==null?0:bm;
+    if(am!==bm) return bm-am;
+    return oldOrder.indexOf(a)-oldOrder.indexOf(b);
+  });
+}
+function reorderInitiativeDOM(){
+  var list=$('list'); if(!list)return;
+  S.creatures.filter(function(c){return c.active;}).forEach(function(c){
+    var row=list.querySelector('li[data-id="'+String(c.id).replace(/"/g,'\\"')+'"]');
+    if(row) list.appendChild(row);
+  });
+  var present=S.creatures.filter(function(c){return c.active;}), counts={}, tied={};
+  present.forEach(function(c){var v=initiativeTotal(c),dm=dexModOf(c);if(v!=null){var k=String(v)+'|'+String(dm==null?0:dm);counts[k]=(counts[k]||0)+1;}});
+  present.forEach(function(c){var v=initiativeTotal(c),dm=dexModOf(c),k=String(v)+'|'+String(dm==null?0:dm);if(v!=null&&counts[k]>1)tied[c.id]=true;});
+  present.forEach(function(c){var row=list.querySelector('li[data-id="'+String(c.id).replace(/"/g,'\\"')+'"]');if(row){row.classList.toggle('tie',!!tied[c.id]);row.classList.toggle('current',S.turn===c.id);}});
+}
+$('startFight').onclick = function(){
+  if(!isGM() || !canEditSharedCombat()) return;
+  sortInitiative();
+  var act = S.creatures.filter(function(c){return c.active;});
+  if(!act.length){ alert('В очереди нет участников боя.'); return; }
+  S.turn = act[0].id;
+  S.round = 1;
+  startOfTurn(S.turn);
+  renderCombatChange();
+};
+$('next').onclick = function(){
+  if(!isGM() || !canEditSharedCombat()) return;
+  var act = S.creatures.filter(function(c){return c.active;});
+  if(!act.length) return;
+  var i = act.map(function(c){return c.id;}).indexOf(S.turn);
+  if(i===-1){ S.turn = act[0].id; }
+  else if(i===act.length-1){ S.turn = act[0].id; S.round++; resetRoundTrackers(); }
+  else { S.turn = act[i+1].id; }
+  startOfTurn(S.turn);
+  renderCombatChange();
+};
+$('prev').onclick = function(){
+  if(!isGM() || !canEditSharedCombat()) return;
+  var act = S.creatures.filter(function(c){return c.active;});
+  var i = act.map(function(c){return c.id;}).indexOf(S.turn);
+  if(i===-1) return;
+  if(i===0){ if(S.round===1) return; S.round--; S.turn = act[act.length-1].id; }
+  else S.turn = act[i-1].id;
+  renderCombatChange();
+};
+$('newFight').onclick = function(){
+  if(!isGM() || !canEditSharedCombat()) return;
+  if(!confirm('Сбросить всё? Неписи, инициатива, состояния и раунд вернутся к начальному виду, все игроки вернутся в бой. Запомненные имена для подсказок сохранятся.')) return;
+  var keepNames = S.npcs;
+  S = fresh(); S.npcs = keepNames || {}; syncPlayerCharacters();
+  $('cond').value = ''; $('tagNote').value = ''; $('dur').value = 'inf'; $('newName').value = '';
+  renderCombatChange();
+};
+$('addForm').onsubmit = function(e){
+  e.preventDefault();
+  if(!isGM() || !canEditSharedCombat()) return;
+  var n = $('newName').value.trim(); if(!n) return;
+  var cr = {id:'n'+Date.now()+(S.seq++),name:n,pc:false,init:'',active:true,tags:[]};
+  var b2 = (n.replace(/\s*\d+$/,'').trim() || n).toLowerCase();
+  var N = (isGM() && typeof NPCS!=='undefined' && NPCS) ? NPCS.filter(function(x){ var nm = (x.name||'').toLowerCase(); return nm===n.toLowerCase() || nm===b2; })[0] : null;
+  if(N){ var mx = numOf(N.hp); cr.npcId = N.id; cr.hp = mx==null ? '' : mx; cr.used = {a:{},s:{}}; }
+  S.creatures.push(cr);
+  var base = n.replace(/\s*\d+$/,'').trim() || n;
+  S.npcs[base] = (S.npcs[base]||0) + 1;
+  $('newName').value=''; $('npcList').hidden = true; renderCombatChange();
+};
+$('apply').onclick = function(){
+  if(!isGM()) return;
+  var c = find($('who').value), t = $('cond').value.trim();
+  if(!c || !t) return;
+  if(c.pc && !canEditSharedCombat()) return;
+  var note = $('tagNote').value.trim();
+  var dv = $('dur').value, dur = dv==='inf' ? 'inf' : +dv;
+  var ex = c.tags.filter(function(x){return x.t===t;})[0];
+  if(ex){ ex.note = note; ex.dur = dur; ex.start = S.round; } else c.tags.push({t:t,note:note,dur:dur,start:S.round});
+  $('tagNote').value = ''; $('cond').value = ''; $('dur').value = 'inf';
+  if(c.pc) renderCombatChange();
+  else {saveNpcLocalField(c,'tags');saveLocalCombat();render();}
+};
+function escA(t){ return esc(t).replace(/"/g,'&quot;'); }
+function setupAC(inp, ul, items, onEnter, onRemove){
+  var idx = -1;
+  function position(){ if(ul.hidden) return; var r=inp.getBoundingClientRect(); ul.style.left=Math.max(8,r.left)+'px'; ul.style.top=(r.bottom+4)+'px'; ul.style.width=r.width+'px'; ul.style.maxHeight='min(60vh,520px)'; }
+  function show(){
+    var q = inp.value.trim().toLowerCase();
+    var src = typeof items==='function' ? items() : items;
+    var list = src.filter(function(n){return n.toLowerCase().indexOf(q)!==-1;});
+    idx = -1;
+    ul.innerHTML = list.map(function(n){return '<li data-v="'+escA(n)+'">'+esc(n)+(onRemove?'<b class="x" title="Убрать из подсказок">×</b>':'')+'</li>';}).join('');
+    ul.hidden = !list.length;
+    position();
+  }
+  function hide(){ ul.hidden = true; idx = -1; }
+  function pick(t){ inp.value = t; hide(); inp.dispatchEvent(new Event('change',{bubbles:true})); }
+  function mark(){ Array.prototype.forEach.call(ul.children, function(li,i){ li.classList.toggle('sel', i===idx); }); }
+  window.addEventListener('resize', position); window.addEventListener('scroll', position, true);
+  inp.addEventListener('focus', show);
+  inp.addEventListener('click', show);
+  inp.addEventListener('input', show);
+  inp.addEventListener('blur', hide);
+  ul.addEventListener('mousedown', function(e){
+    e.preventDefault();
+    var li = e.target.closest('li'); if(!li) return;
+    if(e.target.classList.contains('x')){ if(onRemove) onRemove(li.dataset.v); show(); return; }
+    pick(li.dataset.v);
+  });
+  inp.addEventListener('keydown', function(e){
+    var open = !ul.hidden;
+    if(e.key==='ArrowDown' || e.key==='ArrowUp'){
+      e.preventDefault();
+      if(!open) show();
+      var n = ul.children.length; if(!n) return;
+      idx = e.key==='ArrowDown' ? (idx+1)%n : (idx-1+n)%n;
+      mark();
+    } else if(e.key==='Escape'){ hide(); }
+    else if(e.key==='Enter'){
+      if(open && idx>=0){ e.preventDefault(); pick(ul.children[idx].dataset.v); }
+      else { hide(); onEnter(); }
+    }
+  });
+}
+setupAC($('cond'), $('condList'), function(){ return STATE_LIST; }, function(){ $('tagNote').focus(); });
+$('cond').addEventListener('change',function(){var d=STATE_DESCRIPTIONS[$('cond').value];if(d)$('tagNote').value=d;});
+setupAC($('tagNote'), $('acList'), NOTES, function(){ $('apply').click(); });
+setupAC($('newName'), $('npcList'), function(){
+  var db = (isGM() && typeof NPCS!=='undefined' && NPCS) ? NPCS.map(function(x){ return x.name; }).filter(Boolean).sort(function(a,b){ return a.localeCompare(b); }) : [];
+  var low = db.map(function(x){ return x.toLowerCase(); });
+  var learned = Object.keys(S.npcs).filter(function(x){ return low.indexOf(x.toLowerCase())===-1; }).sort(function(a,b){ return S.npcs[b]-S.npcs[a] || a.localeCompare(b); });
+  return db.concat(learned);
+}, function(){}, function(name){ if(isGM()){delete S.npcs[name];saveLocalCombat();} });
