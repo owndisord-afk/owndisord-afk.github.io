@@ -307,5 +307,4 @@ nav.top .authbox .auth-email{min-width:0;overflow:hidden;text-overflow:ellipsis;
 .statistics-layout li a small{display:block;color:var(--muted)}
 .statistics-layout li a[aria-current]{border-color:var(--brass)}
 .statistics-events{padding-left:1.4em}
-nav.top .nav-menu{max-height:min(70dvh,520px);overflow:auto}
 @media(max-width:760px){.statistics-layout{grid-template-columns:1fr}}
