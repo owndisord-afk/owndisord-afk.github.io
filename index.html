@@ -35,11 +35,11 @@
 <div class="view" id="v-wiki">
   <div class="pagehead">
     <h1 id="wTitle"></h1>
-    <div class="bar">
+    <div class="bar wiki-tools">
       <button class="primary gm-only" id="wMode">Редактировать</button>
       <span class="note gm-only" id="wikiSaveStatus" role="status"></span>
       <button id="wExport" title="Скачать текст как .md">Экспорт</button>
-      <label class="btn gm-only" title="Заменить текст файлом .md или .txt">Импорт<input type="file" id="wImport" accept=".md,.txt" hidden></label>
+      <button type="button" id="wImportButton" class="gm-only" title="Заменить текст файлом .md или .txt">Импорт</button><input type="file" id="wImport" accept=".md,.txt" hidden>
     </div>
   </div>
   <div class="wiki">
@@ -82,7 +82,7 @@
 </div>
 <div class="view" id="v-cities"><iframe id="citiesFrame" title="Карта мест кампании" style="display:block;width:100%;height:calc(100vh - 110px);min-height:600px;border:0;background:#f6f1e7"></iframe></div>
 <div class="view" id="v-articles"><div class="article-wrap">
-  <div class="article-head"><div><h1>Статьи кампании</h1><div class="note">Истории, заметки, описания мест и важные записи мира</div></div><div class="bar"><button id="articleNew" class="primary gm-only">＋ Новая статья</button><button id="articleSave" class="primary gm-only" hidden>Сохранить</button><button id="articleCancel" class="gm-only" hidden>Отмена</button><button id="articleEdit" class="gm-only" hidden>Редактировать</button></div></div>
+  <div class="article-head"><div><h1>Статьи кампании</h1><div class="note">Истории, заметки, описания мест и важные записи мира</div></div><div class="bar"><button id="articleNew" class="primary gm-only">＋ Новая статья</button><button id="articleSave" class="primary gm-only" hidden>Сохранить</button><button id="articleCancel" class="gm-only" hidden>Отмена</button><button id="articleEdit" class="gm-only" hidden>Редактировать</button><button id="articleDelete" class="gm-only" type="button" hidden>Удалить</button></div></div>
   <div class="article-layout"><aside class="article-list"><h2>Библиотека</h2><div id="articleList"><p class="note">Загрузка…</p></div></aside><article class="article-paper" id="articlePaper"><div id="articleTitle" class="doc"><h2>Выберите статью</h2><p class="note">Статьи будут отображаться здесь.</p></div><div id="articleEditorArea" hidden><input id="articleTitleInput" class="article-title-input" placeholder="Название статьи"><div class="article-toolbar" id="articleToolbar"><button data-cmd="bold"><b>Ж</b></button><button data-cmd="italic"><i>К</i></button><button data-cmd="underline"><u>Ч</u></button><button data-cmd="formatBlock" data-val="h2">Заголовок</button><button data-cmd="formatBlock" data-val="h3">Подзаголовок</button><button data-cmd="insertUnorderedList">• Список</button><button data-cmd="insertOrderedList">1. Список</button><button data-cmd="formatBlock" data-val="blockquote">Цитата</button><button id="articleImage">＋ Изображение</button><button id="articleLink">Ссылка</button></div><div id="articleEditor" class="article-editor" contenteditable="true"></div><input id="articleImageFile" type="file" accept="image/*" hidden></div><div class="article-meta" id="articleMeta"></div></article></div>
 </div></div>
 <div class="view" id="v-settings"><div class="npcwrap" id="settingsRoot"></div></div>
@@ -112,7 +112,17 @@
 </div>
 
 <div class="view" id="v-calendar"><div class="calendar-page">
-  <div class="calendar-head"><div><h1>Календарь мира</h1><p class="note">Имперский и кетский календари · выберите дату, чтобы увидеть соответствие и заметки</p></div><div class="calendar-year-tools"><button id="calPrevYear">←</button><strong id="calYearLabel">Год 1</strong><button id="calNextYear">→</button><label class="gm-only cal-leap"><input type="checkbox" id="calLeapToggle"> Високосный год</label><span class="cal-year-name">Кетский год: Год Угасающей Искры</span><button class="primary gm-only" id="calSetCurrent">Установить выбранный день текущим</button></div></div>
+  <div class="calendar-head">
+    <div><h1>Календарь мира</h1><p class="note">Имперский и кетский календари · выберите дату, чтобы увидеть соответствие и заметки</p></div>
+    <div class="calendar-year-tools">
+      <div class="calendar-year-navigation">
+        <button id="calPrevYear" aria-label="Предыдущий год">←</button>
+        <div class="calendar-year-labels"><strong id="calYearLabel">Имперский год 1</strong><strong id="calKetYearLabel"></strong></div>
+        <button id="calNextYear" aria-label="Следующий год">→</button>
+      </div>
+      <button class="primary gm-only" id="calSetCurrent">Установить выбранный день текущим</button>
+    </div>
+  </div>
   <div class="calendar-current" id="calCurrentBanner"></div>
   <div class="calendar-columns"><section class="calendar-panel"><div class="calendar-panel-head"><h2>Имперский календарь</h2><select id="calImperialMonth"></select></div><div class="calendar-month-sub" id="calImperialSub"></div><div class="calendar-grid imperial-grid" id="calImperialGrid"></div><div class="calendar-holidays" id="calImperialHolidays"></div></section><section class="calendar-panel"><div class="calendar-panel-head"><h2>Кетский лунный календарь</h2><select id="calKetMonth"></select></div><div class="calendar-month-sub" id="calKetSub"></div><div class="calendar-grid ket-grid" id="calKetGrid"></div><div class="calendar-holidays" id="calKetSpecial"></div></section></div>
   <section class="calendar-note-panel"><div class="calendar-selected" id="calSelectedInfo"><p class="note">Выберите день в любом календаре.</p></div><label>Заметка к выбранному дню<textarea id="calNote" rows="4" placeholder="События, встречи, праздники, игровые заметки…" disabled></textarea></label><div class="calendar-note-actions"><span id="calNoteStatus" class="note"></span><button class="primary gm-only" id="calNoteSave" disabled>Сохранить заметку</button></div></section>
@@ -143,7 +153,7 @@
     <button id="newFight" title="Завершить бой и сбросить очередь">Завершить бой</button>
   </div>
 </header>
-<div id="combatStatus" class="bar" hidden style="display:none;margin:8px 24px">
+<div id="combatStatus" class="bar">
   <span id="combatMessage" class="note" role="status"></span>
   <button id="retryCombat" class="small" type="button" hidden>Повторить сохранение</button>
 </div>

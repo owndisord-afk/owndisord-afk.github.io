@@ -9,13 +9,19 @@ var CAL_STATE={loaded:false,unsub:null,year:1,impMonth:6,ketMonth:5,selectedAbs:
 var calNoteDrafts=new Map(), calNoteWrites=new Map(), calNoteMessages=new Map();
 function calGM(){return isGM();}
 function calLeap(y){return CAL_STATE.leapOverrides[String(y)]!=null?!!CAL_STATE.leapOverrides[String(y)]:y%4===0;}
-function calYearLen(y){return 365+(calLeap(y)?1:0);}
-function calYearStart(y){var n=0;for(var i=1;i<y;i++)n+=calYearLen(i);return n;}
+function calYearStart(y){
+  var years=y-1, days=365*years+Math.floor(years/4);
+  Object.keys(CAL_STATE.leapOverrides).forEach(function(key){
+    var year=Number(key);
+    if(Number.isInteger(year) && year>=1 && year<y) days+=Number(calLeap(year))-Number(year%4===0);
+  });
+  return days;
+}
 function calImperialYear(y){var arr=[],abs=calYearStart(y),ord=0;for(var m=0;m<12;m++){for(var d=1;d<=30;d++){ord++;arr.push({abs:abs++,year:y,month:m,day:d,ordinal:ord,type:'day',label:CAL_IMP_MONTHS[m]+' '+d});}if(CAL_HOLIDAYS[m]!=null){ord++;arr.push({abs:abs++,year:y,month:m,day:0,ordinal:ord,type:'holiday',holiday:CAL_HOLIDAYS[m],label:CAL_HOLIDAYS[m]});}}if(calLeap(y)){ord++;arr.push({abs:abs++,year:y,month:12,day:0,ordinal:ord,type:'holiday',holiday:'День Молчания',label:'День Молчания'});}return arr;}
 function calImperialDate(abs){var y=1;while(abs>=calYearStart(y+1))y++;var arr=calImperialYear(y);return arr.find(function(d){return d.abs===abs;})||null;}
 function calKetDates(y){var a=[];for(var m=0;m<6;m++)for(var d=1;d<=28;d++)a.push({year:y,kind:'moon',month:m,day:d,label:CAL_KET_MONTHS[m]});for(var d=1;d<=28;d++)a.push({year:y,kind:'sacredMonth',month:12,day:d,label:CAL_KET_SPECIAL});a.push({year:y,kind:'sacredMoon',month:13,day:1,label:CAL_SACRED});for(var m=6;m<12;m++)for(var d=1;d<=28;d++)a.push({year:y,kind:'moon',month:m,day:d,label:CAL_KET_MONTHS[m]});if(calLeap(y)){var ix=6*28+28+1+3*28+22;a[ix]={year:y,kind:'silence',month:9,day:23,label:'День Молчания'};}return a;}
 function calKetDate(abs){var y=1;while(abs>=calKetYearStart(y+1))y++;var start=calKetYearStart(y),ix=abs-start,dates=calKetDates(y);if(ix>=365)return {year:y,kind:'imperialExtra',label:'Имперский праздничный день без кетской даты'};return dates[ix]||null;}
-function calKetYearStart(y){return calYearStart(y)+(calImperialYear(y).find(function(d){return d.month===2&&d.day===1;}).abs-calYearStart(y));}
+function calKetYearStart(y){return calYearStart(y)+62;}
 function calDateKey(abs){return String(abs);}
 function calFormatImperial(d){if(!d)return '—';if(d.type==='holiday')return d.holiday+' (Год '+d.year+')';return d.day+' день '+CAL_IMP_MONTHS[d.month]+' (Год '+d.year+')';}
 function calKetYearLabel(y){return 'Год Угасающей Искры';}
@@ -51,7 +57,7 @@ function calRenderNote(){
   $('calNoteStatus').textContent=calNoteMessages.get(key)||CAL_STATE.message||
     (calNoteDrafts.has(key)?'Есть несохранённые изменения':(calGM()?'Заметки редактирует ГМ':'Заметки доступны только для чтения'));
 }
-function calRender(){if(!CAL_STATE.loaded)return;$('calYearLabel').textContent='Имперский год '+CAL_STATE.year+(calLeap(CAL_STATE.year)?' · високосный':'');$('calLeapToggle').checked=calLeap(CAL_STATE.year);$('calLeapToggle').disabled=!calGM();calRenderImperial();calRenderKet();calRenderInfo();$('calCurrentBanner').textContent=CAL_STATE.currentAbs==null?'Текущий день не установлен':('Текущий день: '+calFormatImperial(calImperialDate(CAL_STATE.currentAbs))+' · '+calFormatKet(calKetDate(CAL_STATE.currentAbs)));}
+function calRender(){if(!CAL_STATE.loaded)return;$('calYearLabel').textContent='Имперский год '+CAL_STATE.year+(calLeap(CAL_STATE.year)?' · високосный':'');$('calKetYearLabel').textContent='Кетский год: '+calKetYearLabel(CAL_STATE.year);calRenderImperial();calRenderKet();calRenderInfo();$('calCurrentBanner').textContent=CAL_STATE.currentAbs==null?'Текущий день не установлен':('Текущий день: '+calFormatImperial(calImperialDate(CAL_STATE.currentAbs))+' · '+calFormatKet(calKetDate(CAL_STATE.currentAbs)));}
 function calSaveState(patch){
   if(!calGM()||!fdb) return Promise.reject(new Error('Нет прав или подключения к базе.'));
   return fdb.collection('calendar').doc('state').set(patch,{merge:true});
@@ -107,6 +113,7 @@ function calInit(){
     var d=doc.exists?(doc.data()||{}):{};
     CAL_STATE.notes=d.notes||{};
     CAL_STATE.leapOverrides=d.leapOverrides||{};
+    calRefreshYearSetting();
     var hasSavedDay=Number.isSafeInteger(d.currentAbs) && d.currentAbs>=0;
     if(hasSavedDay) CAL_STATE.currentAbs=d.currentAbs;
     var followCurrent=initial && CAL_STATE.currentAbs!==defaultAbs && CAL_STATE.selectedAbs===defaultAbs &&
@@ -118,6 +125,7 @@ function calInit(){
     if(session!==contentSession) return;
     CAL_STATE.message='Ошибка загрузки календаря: '+e.message;
     calRenderNote();
+    if($('calYearSettingsStatus')) $('calYearSettingsStatus').textContent=CAL_STATE.message;
   });
 }
 function calBind(){
@@ -133,10 +141,6 @@ function calBind(){
     var abs=CAL_STATE.selectedAbs;
     calSaveSetting({currentAbs:abs,currentYear:calImperialDate(abs).year});
   };
-  $('calLeapToggle').onchange=function(){
-    if(!calGM()) return;
-    calSaveSetting({leapOverrides:{[String(CAL_STATE.year)]:this.checked}});
-  };
   $('calNote').oninput=function(){
     if(!calGM()||CAL_STATE.selectedAbs==null) return;
     var key=calDateKey(CAL_STATE.selectedAbs);
@@ -145,4 +149,39 @@ function calBind(){
     calRenderNote();
   };
   $('calNoteSave').onclick=calSaveNote;
+}
+
+function calRefreshYearSetting(){
+  var year=$('calSettingsYear'), leap=$('calSettingsLeap'), save=$('calSaveLeapYear');
+  if(!year || !leap || !save || year.disabled) return;
+  var valid=year.validity.valid && year.value!=='';
+  leap.disabled=save.disabled=!valid;
+  if(valid && !leap.dataset.edited) leap.checked=calLeap(Number(year.value));
+}
+function renderCalendarSettings(root){
+  calInit();
+  root.innerHTML='<div class="bar"><a class="btn" href="#settings">← Настройки</a><h1>Календарь</h1></div>'+
+    '<form class="blk calendar-leap-settings" id="calLeapSettings"><label for="calSettingsYear">Имперский год</label>'+
+    '<input id="calSettingsYear" type="number" min="1" max="9999" step="1" required>'+
+    '<label><input id="calSettingsLeap" type="checkbox"> Високосный год</label>'+
+    '<p class="note">Изменение високосности может изменить соответствие имперских и кетских дат, а также отображаемые даты более поздних заметок.</p>'+
+    '<button id="calSaveLeapYear" class="primary" type="submit">Сохранить</button><span id="calYearSettingsStatus" class="note" role="status"></span></form>';
+  var year=$('calSettingsYear'), leap=$('calSettingsLeap'), status=$('calYearSettingsStatus');
+  year.value=CAL_STATE.year;
+  year.oninput=function(){delete leap.dataset.edited;status.textContent='';calRefreshYearSetting();};
+  leap.onchange=function(){leap.dataset.edited='1';status.textContent='';};
+  calRefreshYearSetting();
+  $('calLeapSettings').onsubmit=function(event){
+    event.preventDefault();
+    if(!calGM() || !year.validity.valid || $('calSaveLeapYear').disabled) return;
+    var number=Number(year.value), value=leap.checked, save=$('calSaveLeapYear');
+    year.disabled=leap.disabled=save.disabled=true;
+    status.textContent='Сохранение…';
+    calSaveState({leapOverrides:{[String(number)]:value}}).then(function(){
+      delete leap.dataset.edited;
+      status.textContent='Год '+number+(value?' отмечен как високосный.':' отмечен как обычный.');
+    }).catch(function(error){
+      status.textContent='Не удалось сохранить: '+error.message;
+    }).finally(function(){year.disabled=leap.disabled=save.disabled=false;});
+  };
 }

@@ -143,8 +143,6 @@ function combatVersion(data){
 }
 function combatStatus(message,retry){
   $('combatMessage').textContent=message||'';
-  $('combatStatus').hidden=!message;
-  $('combatStatus').style.display=message?'flex':'none';
   $('retryCombat').hidden=!retry;
 }
 function sharedInitiativeRoll(row){

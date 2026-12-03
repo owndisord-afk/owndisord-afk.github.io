@@ -78,6 +78,7 @@ function openArticle(id){
   $('articleTitle').innerHTML='<h1>'+esc(a.title||'Без названия')+'</h1>'+articleSafe(a.html||'<p>Пока пусто.</p>');
   $('articleEditorArea').hidden=true; $('articleTitle').hidden=false;
   $('articleEdit').hidden=!isGM(); $('articleSave').hidden=true; $('articleCancel').hidden=true;
+  $('articleDelete').hidden=!isGM();
   $('articleMeta').textContent=a.updatedAt&&a.updatedAt.toDate?'Обновлено: '+a.updatedAt.toDate().toLocaleString():'';
   renderArticleList();
 }
@@ -89,11 +90,12 @@ function startArticle(id){
   $('articleTitle').hidden=true; $('articleEditorArea').hidden=false;
   $('articleTitleInput').value=a.title||''; $('articleEditor').innerHTML=articleSafe(a.html||'');
   $('articleEdit').hidden=true; $('articleSave').hidden=false; $('articleCancel').hidden=false;
+  $('articleDelete').hidden=true;
   $('articleMeta').textContent='Редактор'; $('articleTitleInput').focus();
 }
 function setArticleSaving(saving){
   $('articleEditorArea').inert=saving;
-  ['articleNew','articleSave','articleCancel'].forEach(function(id){$(id).disabled=saving;});
+  ['articleNew','articleEdit','articleSave','articleCancel','articleDelete'].forEach(function(id){$(id).disabled=saving;});
 }
 function saveArticle(){
   if(!isGM() || !fdb || !articleEditing || articleWrite) return;
@@ -119,6 +121,35 @@ function saveArticle(){
     $('articleMeta').textContent='Не удалось сохранить: '+e.message;
   });
 }
+function deleteArticle(){
+  if(!isGM() || !fdb || articleEditing || articleWrite || !articleCurrent) return;
+  var index=articlesCache.findIndex(function(article){return article.id===articleCurrent;});
+  if(index<0 || !confirm('Удалить статью «'+(articlesCache[index].title||'Без названия')+'» без возможности восстановления?')) return;
+  var ref=fdb.collection('articles').doc(articleCurrent);
+  articleWrite=ref;
+  setArticleSaving(true);
+  $('articleMeta').textContent='Удаление статьи…';
+  ref.delete().then(function(){
+    if(articleWrite!==ref) return;
+    articleWrite=null; articleLoadId++; articleCurrent=null;
+    setArticleSaving(false);
+    articlesCache=articlesCache.filter(function(article){return article.id!==ref.id;});
+    var next=articlesCache[Math.min(index,articlesCache.length-1)];
+    if(next) openArticle(next.id);
+    else{
+      $('articleTitle').innerHTML='<h2>Пока нет статей</h2>';
+      $('articleEdit').hidden=true; $('articleDelete').hidden=true;
+      renderArticleList();
+    }
+    $('articleMeta').textContent='Статья удалена.';
+  }).catch(function(error){
+    if(articleWrite!==ref) return;
+    articleWrite=null;
+    setArticleSaving(false);
+    $('articleMeta').textContent='Не удалось удалить статью: '+error.message;
+  });
+}
+$('articleDelete').onclick=deleteArticle;
 $('articleList').addEventListener('click',function(e){var b=e.target.closest('[data-article-id]');if(b)openArticle(b.dataset.articleId);});
 $('articleNew').onclick=function(){startArticle(null);};$('articleEdit').onclick=function(){if(articleCurrent)startArticle(articleCurrent);};$('articleSave').onclick=saveArticle;
 $('articleCancel').onclick=function(){

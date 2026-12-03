@@ -10,7 +10,7 @@ function resetContentSession(){
   $('articleTitle').innerHTML='<h2>Выберите статью</h2>';
   $('articleTitle').hidden=false; $('articleEditorArea').hidden=true;
   $('articleTitleInput').value=''; $('articleEditor').innerHTML=''; $('articleMeta').textContent='';
-  ['articleEdit','articleSave','articleCancel'].forEach(function(id){$(id).hidden=true;});
+  ['articleEdit','articleSave','articleCancel','articleDelete'].forEach(function(id){$(id).hidden=true;});
   mindDrafts.forEach(function(d){clearTimeout(d.timer);});
   mindDrafts.clear();
   if(mindState.unsub) mindState.unsub();
@@ -23,10 +23,12 @@ function resetContentSession(){
   $('calNote').value='';
 }
 
+var mobileNavigation=window.matchMedia('(max-width: 760px), (hover: none) and (pointer: coarse)');
 function route(){
   var h = (location.hash || '#tracker').slice(1), v, want, msg = '';
   if(h==='tracker') v = 'tracker'; else if(h==='lore') v = 'lore'; else if(/^wiki-(ket|imp)$/.test(h)) v = 'wiki';
   else if(h.indexOf('npc')===0) v = 'npc'; else if(h.indexOf('pcs')===0) v = 'pcs'; else if(h==='cities') v = 'cities'; else if(h==='articles') v = 'articles'; else if(h==='mindmap') v = 'mindmap'; else if(h==='calendar') v = 'calendar'; else if(h==='settings' || h.indexOf('settings/')===0) v = 'settings'; else if(h==='tokens') v = 'tokens'; else v = 'tracker';
+  if(v==='mindmap' && mobileNavigation.matches) v='lore';
   want = v;
   if(v!=='cities' && v!=='tokens'){
     if(typeof authReady==='undefined' || !authReady){ v = 'login'; msg = 'load'; }
@@ -89,4 +91,5 @@ if(navToggle&&navMenu){
   });
 }
 window.addEventListener('hashchange', route);
+mobileNavigation.addEventListener('change',function(){if(location.hash==='#mindmap') route();});
 route();

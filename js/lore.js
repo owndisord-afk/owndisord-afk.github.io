@@ -106,6 +106,17 @@ $('tb').addEventListener('click', function(e){
   ta.focus(); ta.setRangeText(t[1]+ta.value.slice(s,en)+t[2], s, en, 'end');
   ta.dispatchEvent(new Event('input'));
 });
+var wikiStickyObserver=new ResizeObserver(function(){
+  var wiki=$('v-wiki');
+  [
+    ['--wiki-nav-height',document.querySelector('nav.top')],
+    ['--wiki-header-height',wiki.querySelector('.pagehead')],
+    ['--wiki-toc-height',$('toc')]
+  ].forEach(function(pair){wiki.style.setProperty(pair[0],pair[1].getBoundingClientRect().height+'px');});
+});
+wikiStickyObserver.observe(document.querySelector('nav.top'));
+wikiStickyObserver.observe($('v-wiki').querySelector('.pagehead'));
+wikiStickyObserver.observe($('toc'));
 function goHead(i){ var el = $('wh'+i); if(el) el.scrollIntoView({behavior:'smooth', block:'start'}); }
 $('toc').addEventListener('click', function(e){
   var a = e.target.closest('a'); if(!a) return; e.preventDefault(); goHead(a.dataset.id.slice(2));
@@ -120,6 +131,7 @@ $('wExport').onclick = function(){
   a.href = URL.createObjectURL(new Blob([txt()], {type:'text/markdown'}));
   a.download = 'lore-'+cur+'.md'; a.click();
 };
+$('wImportButton').onclick=function(){if(isGM()) $('wImport').click();};
 $('wImport').onchange = function(e){
   var f = e.target.files[0]; if(!f) return;
   var section = cur, session = contentSession;
