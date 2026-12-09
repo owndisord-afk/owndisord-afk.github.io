@@ -15,6 +15,13 @@ function newFightHistoryEvent(kind,name){
   }
   return event;
 }
+function newNpcHistoryEvent(kind,creature,value){
+  var event=newFightHistoryEvent(kind,creature.name);
+  event.creatureId=creature.id;
+  if(typeof value==='number') event.amount=value;
+  else event.condition=value;
+  return event;
+}
 function historyName(value){return [...String(value||'')].slice(0,120).join('');}
 function historyCampaignDate(calendar){
   var overrides=calendar.leapOverrides||{};
@@ -39,20 +46,30 @@ async function prepareFightHistory(tx,events){
     var ref=fightHistoryRef(pair[0]), actions=pair[1], detail=fightJournalRef(ref);
     var snapshot=await tx.get(ref), meta=snapshot.exists?snapshot.data():null;
     if(meta && meta.deleted) return null;
-    var first=actions.find(function(event){return event.kind==='start';});
+    var first=actions.find(function(event){return event.kind==='start' || event.creatureId;});
     if(!meta && !first) return null;
     if(!meta){
       if(!calendarRead) calendarRead=tx.get(fdb.collection('calendar').doc('state'));
       var calendar=await calendarRead;
       meta={startedAt:first.at,campaignDate:historyCampaignDate(calendar.exists?calendar.data():{}),endedAt:null,rounds:0};
     }
-    var previous=await tx.get(detail), journal=previous.exists?previous.data():{participants:first?first.participants:[],events:[]};
+    var previous=await tx.get(detail), journal=previous.exists?previous.data():{participants:[],events:[]};
     var savedIds=new Set(journal.events.map(function(event){return event.id;}));
+    var started=journal.events.some(function(event){return event.kind==='start' || event.kind==='restart';});
     actions.forEach(function(action){
       if(savedIds.has(action.id)) return;
       savedIds.add(action.id);
-      var kind=action.kind==='start'&&journal.events.length?'restart':action.kind;
-      journal.events.push({id:action.id,kind:kind,round:action.round,name:action.name});
+      var kind=action.kind;
+      if(kind==='start'){
+        if(started) kind='restart';
+        else journal.participants=action.participants;
+        started=true;
+      }
+      var entry={id:action.id,kind:kind,round:action.round,name:action.name,at:action.at};
+      if(action.creatureId) entry.creatureId=action.creatureId;
+      if(action.amount!=null) entry.amount=action.amount;
+      if(action.condition!=null) entry.condition=action.condition;
+      journal.events.push(entry);
       meta.rounds=Math.max(meta.rounds,action.round);
       if(kind==='end') meta.endedAt=action.at;
     });
@@ -101,9 +118,19 @@ async function openFightHistory(id){
     $('historyStatus').textContent='Не удалось загрузить журнал: '+error.message;
   }
 }
-function historyEventText(event){
+function historyEventText(event,instanceNumber){
   var types={start:'Бой начат',restart:'Бой начат заново',next:'Следующий ход',previous:'Ход назад',
     removed:'Текущий участник убран из очереди',end:'Бой завершён'};
+  if(event.creatureId){
+    var action={
+      damage:'Урон '+event.amount+' ХП',healing:'Лечение +'+event.amount+' ХП',
+      conditionApplied:'Наложено состояние «'+event.condition+'»',
+      conditionRemoved:'Снято состояние «'+event.condition+'»'
+    };
+    var name=event.name+(instanceNumber?' (№ '+instanceNumber+')':'');
+    return [historyTimeFormat.format(new Date(event.at)),event.round?'Раунд '+event.round:'',
+      name,action[event.kind]].filter(Boolean).join(' · ');
+  }
   return 'Раунд '+event.round+' · '+(types[event.kind]||'Ход')+
     (event.name && event.kind!=='end'?' · '+event.name:'');
 }
@@ -112,7 +139,18 @@ function renderFightHistoryDetails(id,meta,journal){
     return '<li>'+esc(person.name)+' · '+(person.pc?'Герой':'NPC')+' · инициатива '+
       (person.initiative==null?'—':esc(person.initiative))+'</li>';
   }).join('');
-  var entries=journal.events.map(function(event){return '<li>'+esc(historyEventText(event))+'</li>';}).join('');
+  var instances=new Map();
+  journal.events.forEach(function(event){
+    if(!event.creatureId) return;
+    if(!instances.has(event.name)) instances.set(event.name,new Map());
+    var ids=instances.get(event.name);
+    if(!ids.has(event.creatureId)) ids.set(event.creatureId,ids.size+1);
+  });
+  var entries=journal.events.map(function(event){
+    var ids=instances.get(event.name);
+    var instanceNumber=ids && ids.size>1?ids.get(event.creatureId):null;
+    return '<li>'+esc(historyEventText(event,instanceNumber))+'</li>';
+  }).join('');
   $('historyDetails').innerHTML='<h2>'+esc(historyTitle(meta))+'</h2><p class="note">'+(meta.endedAt?'Бой завершён':'Бой не завершён')+
     ' · Раундов: '+esc(meta.rounds)+'</p><h3>Участники на старте</h3><ul>'+roster+
     '</ul><h3>Ход боя</h3><ol class="statistics-events">'+entries+'</ol>'+

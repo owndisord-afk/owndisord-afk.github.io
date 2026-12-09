@@ -155,7 +155,9 @@ function statHTML(c,N){
   var sourceName=(!c.pc && c.npcId && N.name) || c.name;
   var fightName=sourceName!==c.name?'<div class="stat-fight-name">'+esc(c.name)+'</div>':'';
   blocks.header=fightName+'<a class="stat-sheet-link" href="#'+(c.pc?'pcs':'npc')+'/'+N.id+'" target="_blank" rel="noopener" title="Открыть лист персонажа">'+(avatar?'<img class="npc-mini" src="'+escA(avatar)+'" alt="">':'')+'<span>'+esc(sourceName)+'</span></a>';
-  blocks.hp='<div class="hpbox"><div class="hpcell"><span>Max ХП</span><b>'+(mx==null?'—':mx)+'</b></div><div class="hpcell cur"><span>Текущие ХП</span><input type="number" data-hpid="'+c.id+'" data-act="hp" value="'+(c.hp==null?'':c.hp)+'"></div><div class="hpcell dmg"><span>Урон</span><input class="damage" type="number" data-act="dmg" placeholder="0"></div><div class="hpbar"><i data-hpbar="'+c.id+'" style="width:'+hpPct(c.hp,mx)+'%;background:'+hpColor(hpPct(c.hp,mx))+'"></i></div></div>';
+  var healing=!c.pc && c.npcId
+    ?'<div class="hpcell heal"><span>Лечение</span><input type="number" data-act="heal" aria-label="Лечение" placeholder="0"></div>':'';
+  blocks.hp='<div class="hpbox'+(healing?' with-healing':'')+'"><div class="hpcell"><span>Max ХП</span><b>'+(mx==null?'—':mx)+'</b></div><div class="hpcell cur"><span>Текущие ХП</span><input type="number" data-hpid="'+c.id+'" data-act="hp" value="'+(c.hp==null?'':c.hp)+'"></div><div class="hpcell dmg"><span>Урон</span><input class="damage" type="number" data-act="dmg" placeholder="0"></div>'+healing+'<div class="hpbar"><i data-hpbar="'+c.id+'" style="width:'+hpPct(c.hp,mx)+'%;background:'+hpColor(hpPct(c.hp,mx))+'"></i></div></div>';
   var mini='<div class="ministats"><div><span>КД</span><b>'+esc(N.ac||'—')+'</b></div><div><span>БМ</span><b>'+dashS(N.cr)+'</b></div><div><span>П. вним.</span><b>'+dashS(passiveOf(N))+'</b></div>';
   if(!N.mage&&spellInfo(N)) mini+='<div><span>СЛ закл.</span><b>'+dashS(N.dc)+'</b></div><div><span>Атака закл.</span><b>'+dashS(N.spellAtk)+'</b></div>';
   blocks.ministats=mini+'</div>';
@@ -239,8 +241,12 @@ function render(){
   if(typeof renderFightMini==='function') renderFightMini();
 }
 
-function setHp(c,v,src){
-  c.hp = v; saveNpcLocalField(c,'hp'); saveLocalCombat();
+function setHp(c,v,src,damage){
+  var old=c.hp, delta=old==='' || old==null || v==='' ? 0 : v-old;
+  c.hp = v; saveNpcLocalField(c,'hp');
+  if(damage>0 || delta<0) saveCombatChange(newNpcHistoryEvent('damage',c,damage>0?damage:-delta));
+  else if(delta>0) saveCombatChange(newNpcHistoryEvent('healing',c,delta));
+  else saveLocalCombat();
   var Nn = npcOf(c), mxx = Nn ? numOf(Nn.hp) : null, pp = hpPct(v,mxx);
   Array.prototype.forEach.call(document.querySelectorAll('[data-hpbar="'+c.id+'"]'), function(b){ b.style.width = pp+'%'; b.style.background = hpColor(pp); });
   Array.prototype.forEach.call(document.querySelectorAll('[data-hpid="'+c.id+'"]'), function(x){ if(x!==src) x.value = v; });
@@ -249,7 +255,15 @@ function onTrkInput(e){
   if(!isGM()) return;
   var t = e.target, act = t.dataset.act;
   if(act==='init'){ var li = t.closest('li'), c=li&&find(li.dataset.id); if(c){ if(!canEditSharedCombat()){t.value=c.init;return;} c.init = t.value; var dm=dexModOf(c); var total=initiativeTotal(c); var out=li.querySelector('.init-total'); if(out) out.textContent=total==null?'':(fm(dm==null?0:dm)+' = '+total); saveCombatChange(); } }
-  else if(act==='hp'){ var c = find(t.dataset.hpid); if(c) setHp(c, t.value==='' ? '' : +t.value, t); }
+}
+function onHpChange(e){
+  var t=e.target;
+  if(!isGM() || t.dataset.act!=='hp' || t.validity.badInput) return;
+  var c=find(t.dataset.hpid);
+  if(!c) return;
+  readNpcLocalFields(c,S.fightId);
+  if(!canEditSharedCombat()){t.value=c.hp;return;}
+  setHp(c,t.value===''?'':t.valueAsNumber,t);
 }
 function onTrkKey(e){
   if(!isGM()) return;
@@ -262,16 +276,24 @@ function onTrkKey(e){
     if(nextEmpty) nextEmpty.focus(); else e.target.blur();
     return;
   }
-  if(e.key!=='Enter' || e.target.dataset.act!=='dmg') return;
-  var box = e.target.closest('[data-id]'), c = box && find(box.dataset.id), d = e.target.value;
-  if(c) readNpcLocalFields(c,S.fightId);
-  if(!c || d==='' || isNaN(d) || c.hp===''|| c.hp==null) return;
-  var N = npcOf(c), mx = N ? numOf(N.hp) : null, v = c.hp - (+d);
-  if(v<0) v = 0; if(mx!=null && v>mx) v = mx;
-  c.hp = v; saveNpcLocalField(c,'hp'); saveLocalCombat(); render();
+  var t=e.target, act=t.dataset.act;
+  if(e.key!=='Enter') return;
+  if(act==='hp'){t.blur();return;}
+  if(act!=='dmg' && act!=='heal') return;
+  var amount=t.valueAsNumber, box=t.closest('[data-id]'), c=box&&find(box.dataset.id);
+  if(!c || !Number.isFinite(amount) || (act==='heal' && amount<=0) || !canEditSharedCombat()) return;
+  readNpcLocalFields(c,S.fightId);
+  if(c.hp==='' || c.hp==null) return;
+  var N=npcOf(c), mx=N?numOf(N.hp):null;
+  if(act==='heal' && mx==null) return;
+  var v=act==='heal'?Math.max(c.hp,Math.min(mx,c.hp+amount)):Math.max(0,c.hp-amount);
+  if(act==='dmg' && mx!=null) v=Math.min(mx,v);
+  t.value='';
+  setHp(c,v,null,act==='dmg'?amount:0);
 }
 $('list').addEventListener('input', onTrkInput);
-$('stat').addEventListener('input', onTrkInput);
+$('list').addEventListener('change', onHpChange);
+$('stat').addEventListener('change', onHpChange);
 $('list').addEventListener('keydown', onTrkKey);
 $('stat').addEventListener('keydown', onTrkKey);
 function onSlot(e){
@@ -294,7 +316,7 @@ function onSlot(e){
 }
 $('stat').addEventListener('click', onSlot);
 $('statAll').addEventListener('click', onSlot);
-$('statAll').addEventListener('input', onTrkInput);
+$('statAll').addEventListener('change', onHpChange);
 $('statAll').addEventListener('keydown', onTrkKey);
 $('absent').addEventListener('click', function(e){
   if(!isGM() || !canEditSharedCombat()) return;
@@ -307,10 +329,13 @@ $('list').addEventListener('click', function(e){
   var li = b.closest('li'), c=li&&find(li.dataset.id);
   if(!c) return;
   if(b.dataset.act==='tag'){
-    if(c.pc && !canEditSharedCombat()) return;
-    c.tags.splice(+b.dataset.i,1);
+    if(!canEditSharedCombat()) return;
+    var removed=c.tags.splice(+b.dataset.i,1)[0];
     if(c.pc) renderCombatChange();
-    else {saveNpcLocalField(c,'tags');saveLocalCombat();render();}
+    else if(removed){
+      saveNpcLocalField(c,'tags');
+      renderCombatChange(newNpcHistoryEvent('conditionRemoved',c,removed.t));
+    }
   }
   if(b.dataset.act==='del'){
     if(!canEditSharedCombat()) return;
@@ -465,14 +490,17 @@ $('apply').onclick = function(){
   if(!isGM()) return;
   var c = find($('who').value), t = $('cond').value.trim();
   if(!c || !t) return;
-  if(c.pc && !canEditSharedCombat()) return;
+  if(!canEditSharedCombat()) return;
   var note = $('tagNote').value.trim();
   var dv = $('dur').value, dur = dv==='inf' ? 'inf' : +dv;
   var ex = c.tags.filter(function(x){return x.t===t;})[0];
   if(ex){ ex.note = note; ex.dur = dur; ex.start = S.round; } else c.tags.push({t:t,note:note,dur:dur,start:S.round});
   $('tagNote').value = ''; $('cond').value = ''; $('dur').value = 'inf';
   if(c.pc) renderCombatChange();
-  else {saveNpcLocalField(c,'tags');saveLocalCombat();render();}
+  else {
+    saveNpcLocalField(c,'tags');
+    renderCombatChange(newNpcHistoryEvent('conditionApplied',c,t));
+  }
 };
 function escA(t){ return esc(t).replace(/"/g,'&quot;'); }
 function setupAC(inp, ul, items, onEnter, onRemove){
