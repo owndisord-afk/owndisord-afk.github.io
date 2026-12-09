@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'dnd-campaign-static:' + self.registration.scope + ':';
-const CACHE_NAME = CACHE_PREFIX + 'v11';
+const CACHE_NAME = CACHE_PREFIX + 'v12';
 const appUrl = path => new URL(path, self.registration.scope).href;
 const home = appUrl('./');
 const index = appUrl('index.html');
@@ -8,10 +8,10 @@ const firebaseScripts = ['app', 'auth', 'firestore'].map(name => firebaseBase + 
 const appFiles = [
   'index.html', 'map.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'css/style.css?v=11', 'css/map.css',
-  'js/articles.js', 'js/battle.js?v=11', 'js/calendar.js', 'js/combat-sync.js?v=10',
+  'js/articles.js', 'js/battle.js?v=12', 'js/calendar.js', 'js/combat-sync.js?v=10',
   'js/data.js?v=10', 'js/login.js', 'js/lore.js', 'js/map-view.js', 'js/map.js', 'js/mindmap.js',
-  'js/navigation.js', 'js/player-queue.js', 'js/pwa.js', 'js/settings.js',
-  'js/sheets.js', 'js/startup.js?v=10', 'js/statistics.js?v=11', 'js/tokens.js'
+  'js/navigation.js', 'js/player-queue.js', 'js/pwa.js', 'js/settings.js?v=12',
+  'js/sheets.js?v=12', 'js/startup.js?v=10', 'js/statistics.js?v=11', 'js/tokens.js'
 ].map(appUrl);
 const cachedUrls = new Set([home, ...appFiles, ...firebaseScripts, appUrl('Daltash-preview.webp'), appUrl('Daltash.jpg')]);
 
