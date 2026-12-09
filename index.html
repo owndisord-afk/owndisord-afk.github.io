@@ -198,13 +198,21 @@
 <div class="gm-only a-act"><div id="stat"></div></div>
 <section class="a-all">
     <h2>Неписи</h2>
-    <label for="newName">Добавить существо (НПС)</label>
-    <form id="addForm">
-      <div class="ac" style="flex:1;min-width:0">
-        <input id="newName" placeholder="Например, Гоблин" autocomplete="off" style="width:100%">
-        <ul class="aclist" id="npcList" hidden></ul>
+    <form id="addForm" class="gm-only">
+      <div class="npc-add-row">
+        <div class="ac">
+          <label for="newName">Добавить существо (НПС)</label>
+          <input id="newName" placeholder="Например, Гоблин" autocomplete="off" required>
+          <ul class="aclist" id="npcList" hidden></ul>
+        </div>
+        <div>
+          <label for="npcCount">Кол-во</label>
+          <input id="npcCount" type="number" value="1" min="1" max="100" step="1" required>
+        </div>
+        <button type="submit" class="primary" title="Добавить в инициативу" aria-label="Добавить в инициативу">+</button>
       </div>
-      <button class="primary" title="Добавить">+</button>
+      <label for="npcFightName">Имя в этом бою</label>
+      <input id="npcFightName" autocomplete="off">
     </form>
     <div class="gm-only"><h2 style="margin-top:18px">Статблоки неписей</h2><div id="statAll"></div></div>
 </section>
