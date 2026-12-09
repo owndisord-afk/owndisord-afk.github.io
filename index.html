@@ -8,7 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>ДНД — Кампания</title>
-<link rel="stylesheet" href="./css/style.css">
+<link rel="stylesheet" href="./css/style.css?v=9">
 </head>
 <body class="guest">
 <nav class="top" aria-label="Главная навигация">
@@ -196,30 +196,32 @@
   </section>
 </div>
 <div class="gm-only a-act"><div id="stat"></div></div>
-<section class="a-all">
-    <h2>Неписи</h2>
-    <form id="addForm" class="gm-only">
-      <div class="npc-add-row">
-        <div class="ac">
-          <label for="newName">Добавить существо (НПС)</label>
-          <input id="newName" placeholder="Например, Гоблин" autocomplete="off" required>
+<section class="a-all gm-only">
+    <h2 id="npcAddHeading">Добавить НПС</h2>
+    <form id="addForm" class="npc-add-form" aria-labelledby="npcAddHeading">
+        <div class="npc-add-source ac">
+          <label for="newName">Существо</label>
+          <div class="npc-add-search">
+            <input id="newName" name="source" placeholder="Например, Гоблин" autocomplete="off" required>
+          </div>
           <ul class="aclist" id="npcList" hidden></ul>
         </div>
-        <div>
-          <label for="npcCount">Кол-во</label>
-          <input id="npcCount" type="number" value="1" min="1" max="100" step="1" required>
+        <div class="npc-add-name">
+          <label for="npcFightName">Имя в этом бою</label>
+          <input id="npcFightName" name="fightName" placeholder="Имя существа" autocomplete="off">
         </div>
-        <button type="submit" class="primary" title="Добавить в инициативу" aria-label="Добавить в инициативу">+</button>
-      </div>
-      <label for="npcFightName">Имя в этом бою</label>
-      <input id="npcFightName" autocomplete="off">
+        <div class="npc-add-count">
+          <label for="npcCount">Кол-во</label>
+          <input id="npcCount" name="count" type="number" inputmode="numeric" value="1" min="1" max="100" step="1" required>
+        </div>
+        <button id="npcAdd" type="submit" class="npc-add-button" title="Добавить в инициативу" aria-label="Добавить в инициативу" disabled>+</button>
     </form>
-    <div class="gm-only"><h2 style="margin-top:18px">Статблоки неписей</h2><div id="statAll"></div></div>
+    <div class="npc-stat-list"><h2>Статблоки НПС</h2><div id="statAll"></div></div>
 </section>
 </main>
 <div class="absent" id="absent"></div>
 </div>
-<script src="./js/battle.js"></script>
+<script src="./js/battle.js?v=9"></script>
 <script src="./js/lore.js"></script>
 <script src="./js/articles.js"></script>
 <script src="./js/map-view.js"></script>
@@ -231,12 +233,12 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" crossorigin="anonymous"></script>
 <script src="./js/data.js"></script>
 <script src="./js/statistics.js"></script>
-<script src="./js/combat-sync.js"></script>
+<script src="./js/combat-sync.js?v=9"></script>
 <script src="./js/settings.js"></script>
 <script src="./js/login.js"></script>
 <script src="./js/player-queue.js"></script>
 <script src="./js/sheets.js"></script>
-<script src="./js/startup.js"></script>
+<script src="./js/startup.js?v=9"></script>
 <script src="./js/pwa.js"></script>
 
 <script src="./js/tokens.js"></script>
