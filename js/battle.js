@@ -211,6 +211,18 @@ function renderStat(){
   $('stat').innerHTML = cur || '<div class="placeholder">Здесь появится статблок непися, когда подойдёт его ход</div>';
   $('statAll').innerHTML = rest || '<p class="note">Статблоки неписей, добавленных в бой из базы, будут здесь.</p>';
 }
+(function(){
+  var tracker=$('v-tracker'), nav=document.querySelector('nav.top');
+  var header=tracker.querySelector('header'), status=$('combatStatus'), main=tracker.querySelector('main');
+  var observer=new ResizeObserver(function(){
+    if(!header.getClientRects().length) return;
+    var padding=getComputedStyle(main);
+    var insets=main.getBoundingClientRect().top+window.scrollY+parseFloat(padding.paddingTop)+parseFloat(padding.paddingBottom);
+    tracker.style.setProperty('--combat-panel-insets',insets+'px');
+    tracker.style.setProperty('--combat-nav-height',nav.getBoundingClientRect().height+'px');
+  });
+  [nav,header,status].forEach(function(element){observer.observe(element,{box:'border-box'});});
+})();
 function render(){
   document.body.classList.toggle('guest', !isGM());
   var present = S.creatures.filter(function(c){return c.active;});
