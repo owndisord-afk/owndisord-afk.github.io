@@ -1,4 +1,11 @@
-var FBCFG = {apiKey:"AIzaSyByaQ0WsPeV-xsfVz5LgGOyZuYtwEkKYVY",authDomain:"dnd-campaign-7105f.firebaseapp.com",projectId:"dnd-campaign-7105f",storageBucket:"dnd-campaign-7105f.firebasestorage.app",messagingSenderId:"120428507727",appId:"1:120428507727:web:e5a16e16b216ddf281303a"};
+var FBCFG = {
+  apiKey: 'AIzaSyBKCULGL2GRiiRw-Zy1LTUXu8Aff8n7E-w',
+  authDomain: 'owndisord-bc209.firebaseapp.com',
+  projectId: 'owndisord-bc209',
+  storageBucket: 'owndisord-bc209.firebasestorage.app',
+  messagingSenderId: '243181728876',
+  appId: '1:243181728876:web:a131d9adb313862b2ed449'
+};
 var STATS = [['тел','ТЕЛ'],['сил','СИЛ'],['лвк','ЛВК'],['инт','ИНТ'],['мдр','МДР'],['хар','ХАР']];
 var SKILLS = [['Акробатика','лвк'],['Анализ (Расследование)','инт'],['Атлетика','сил'],['Внимательность (Восприятие)','мдр'],['Выживание','мдр'],['Выступление','хар'],['Запугивание','хар'],['История','инт'],['Ловкость рук','лвк'],['Медицина','мдр'],['Обман','хар'],['Обращение с животными (Дрессировка)','мдр'],['Природа','инт'],['Проницательность','мдр'],['Религия','инт'],['Скрытность','лвк'],['Магия','инт'],['Убеждение','хар']];
 var LISTS = [['imm','Иммунитет'],['res','Сопротивление'],['vul','Уязвимость'],['lang','Языки']];

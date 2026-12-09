@@ -47,7 +47,7 @@ function fresh(){
 }
 function load(){
   try{ var s = localStorage.getItem(KEY); if(s){ var d = JSON.parse(s); if(d && d.creatures){
-      d.creatures.forEach(function(c){ c.tags = (c.tags||[]).map(function(t){ return typeof t==='string' ? {t:t,note:''} : t; }); if(c.name==='Амелия') c.name='Омела'; });
+      d.creatures.forEach(function(c){ c.tags = (c.tags||[]).map(function(t){ return typeof t==='string' ? {t:t,note:''} : t; }); if(c.pc && c.name==='Амелия') c.name='Омела'; });
       // Старые заранее зашитые имена игроков больше не участвуют в инициативе.
       d.creatures = d.creatures.filter(function(c){ return !c.pc || !!c.pcId; });
       d.creatures.forEach(function(c){readNpcLocalFields(c,d.fightId);});
@@ -92,21 +92,28 @@ function tagHTML(t,i,r,ro){
   if(t.note || d) cls += ' has-note';
   return (ro ? '<span class="'+cls+'">' : '<button class="'+cls+'" data-act="tag" data-i="'+i+'" title="Снять состояние">')+'<span class="tt">'+esc(t.t)+'</span>'+(t.note?'<span class="tn">* '+esc(t.note)+'</span>':'')+d+(ro?'</span>':'</button>');
 }
-var GM_UIDS = ['CJwMZ3ABF7OLYhLL3iMRQ5TTBBy2','dAABeaA114agerkZdP8BPqTMPLF2'];
+var GM_UIDS = ['seQdR6ubA8S617D5mX9L6vFe4ha2','7ebGTEAvfYWswhqQmxQzfQkV1ao2'];
 var PLAYER_PC_IDS = {
-  'aleksastar17@gmail.com':'ZfiEOtNpTfp1QiK75o55',
-  'v.timokhina.m@gmail.com':'8bJGxbQt7KQl2MCsCCBd',
-  'kertis1703@mail.ru':'6DT3nSGHONtMBRtg0T6B',
-  'bystrikova97@list.ru':'EQxIwaL6uTF5YCNDV2ds'
+  'e2PojcQyVSX4Gm2qSQrL4Zp8EO33':'ZfiEOtNpTfp1QiK75o55',
+  'h4HoSEkok2XL5hAAMwlV158CUbF3':'8bJGxbQt7KQl2MCsCCBd',
+  'X52yicYUohMUvuwXO4UdfhOv7UW2':'6DT3nSGHONtMBRtg0T6B',
+  'expzNQDpneZguSwjMboJkQ1oRWm1':'EQxIwaL6uTF5YCNDV2ds'
 };
 function isGM(){ return typeof user!=='undefined' && !!user && GM_UIDS.indexOf(user.uid)!==-1; }
-function playerPcId(){ return user && user.email ? (PLAYER_PC_IDS[String(user.email).toLowerCase()]||'') : ''; }
+function playerPcId(){ return user && Object.hasOwn(PLAYER_PC_IDS,user.uid) ? PLAYER_PC_IDS[user.uid] : ''; }
 function isPlayer(){ return !!playerPcId(); }
 function canAccessPc(id){ return isGM() || (!!playerPcId() && String(id)===playerPcId()); }
 function visibleCombatCreatures(){ return COMBAT&&Array.isArray(COMBAT.creatures)?COMBAT.creatures:[]; }
 function dashS(x){ return (x==null||x==='') ? '—' : esc(x); }
 function numOf(x){ var m = String(x==null?'':x).match(/-?\d+/); return m ? +m[0] : null; }
 function npcOf(c){ return (c.npcId && typeof NPCS!=='undefined' && NPCS) ? NPCS.filter(function(x){ return x.id===c.npcId; })[0] : null; }
+function npcBaseName(name){ return name.replace(/\s*\d+$/,'').trim() || name; }
+function npcByName(name){
+  if(!Array.isArray(NPCS)) return null;
+  var exact=name.toLowerCase(), base=npcBaseName(exact);
+  return NPCS.find(function(n){return String(n.name||'').toLowerCase()===exact;}) ||
+    NPCS.find(function(n){return String(n.name||'').toLowerCase()===base;});
+}
 function pcOf(c){ return (c && c.pc && c.pcId && typeof PCS!=='undefined' && Array.isArray(PCS)) ? PCS.filter(function(x){ return x.id===c.pcId; })[0] : null; }
 function statModOf(n,k){ var ov=n&&n.modOverrides&&n.modOverrides[k]; return ov!==''&&ov!=null&&!isNaN(+ov)?+ov:mod((n&&n.stats||{})[k]); }
 function initiativeModOf(n){ var ov=n&&n.initiative; return ov!==''&&ov!=null&&!isNaN(+ov)?+ov:statModOf(n,'лвк'); }
@@ -145,7 +152,9 @@ function hpColor(p){ return p>50 ? 'var(--pc)' : p>25 ? 'var(--brass)' : 'var(--
 function spellInfo(N){ var parts=[]; if(N.showSpellInfo || N.mage){ if(N.dc!==''&&N.dc!=null) parts.push('<span>СЛ закл. <b>'+esc(N.dc)+'</b></span>'); if(N.spellAtk!==''&&N.spellAtk!=null) parts.push('<span>Мод. атаки закл. <b>'+esc(N.spellAtk)+'</b></span>'); } return parts.join(''); }
 function statHTML(c,N){
   var u=c.used||(c.used={}), mx=numOf(N.hp); if(!u.a)u.a={}; if(!u.s)u.s={}; if(!u.l)u.l={}; mx=numOf(N.hp), avatar=N.tokenImage||N.image||'', blocks={};
-  blocks.header='<a href="#'+(c.pc?'pcs':'npc')+'/'+N.id+'" target="_blank" rel="noopener" style="color:var(--text);font-size:18px;font-weight:700;display:flex;align-items:center" title="Открыть лист персонажа">'+(avatar?'<img class="npc-mini" src="'+escA(avatar)+'">':'')+esc(c.name)+'</a>';
+  var sourceName=(!c.pc && c.npcId && N.name) || c.name;
+  var fightName=sourceName!==c.name?'<div class="stat-fight-name">'+esc(c.name)+'</div>':'';
+  blocks.header=fightName+'<a class="stat-sheet-link" href="#'+(c.pc?'pcs':'npc')+'/'+N.id+'" target="_blank" rel="noopener" title="Открыть лист персонажа">'+(avatar?'<img class="npc-mini" src="'+escA(avatar)+'" alt="">':'')+'<span>'+esc(sourceName)+'</span></a>';
   blocks.hp='<div class="hpbox"><div class="hpcell"><span>Max ХП</span><b>'+(mx==null?'—':mx)+'</b></div><div class="hpcell cur"><span>Текущие ХП</span><input type="number" data-hpid="'+c.id+'" data-act="hp" value="'+(c.hp==null?'':c.hp)+'"></div><div class="hpcell dmg"><span>Урон</span><input class="damage" type="number" data-act="dmg" placeholder="0"></div><div class="hpbar"><i data-hpbar="'+c.id+'" style="width:'+hpPct(c.hp,mx)+'%;background:'+hpColor(hpPct(c.hp,mx))+'"></i></div></div>';
   var mini='<div class="ministats"><div><span>КД</span><b>'+esc(N.ac||'—')+'</b></div><div><span>БМ</span><b>'+dashS(N.cr)+'</b></div><div><span>П. вним.</span><b>'+dashS(passiveOf(N))+'</b></div>';
   if(!N.mage&&spellInfo(N)) mini+='<div><span>СЛ закл.</span><b>'+dashS(N.dc)+'</b></div><div><span>Атака закл.</span><b>'+dashS(N.spellAtk)+'</b></div>';
@@ -392,21 +401,65 @@ $('newFight').onclick = function(){
   if(!confirm('Сбросить всё? Неписи, инициатива, состояния и раунд вернутся к начальному виду, все игроки вернутся в бой. Запомненные имена для подсказок сохранятся.')) return;
   var keepNames = S.npcs, historyEvent=newFightHistoryEvent('end');
   S = fresh(); S.npcs = keepNames || {}; syncPlayerCharacters();
-  $('cond').value = ''; $('tagNote').value = ''; $('dur').value = 'inf'; $('newName').value = '';
+  $('cond').value = ''; $('tagNote').value = ''; $('dur').value = 'inf';
+  resetNpcAddForm();
   renderCombatChange(historyEvent);
 };
+function resetNpcAddForm(){
+  $('addForm').reset();
+  $('npcList').hidden=true;
+  if($('npcAddStatus')) $('npcAddStatus').textContent='';
+}
+function prefillNpcFightName(){
+  $('newName').setCustomValidity('');
+  var field=$('npcFightName');
+  if(!field) return;
+  var source=$('newName').value.trim(), npc=npcByName(source);
+  field.value=npc && npc.name.toLowerCase()===source.toLowerCase()?npc.name:source;
+}
+$('newName').addEventListener('input',prefillNpcFightName);
+$('newName').addEventListener('change',prefillNpcFightName);
 $('addForm').onsubmit = function(e){
   e.preventDefault();
-  if(!isGM() || !canEditSharedCombat()) return;
-  var n = $('newName').value.trim(); if(!n) return;
-  var cr = {id:'n'+Date.now()+(S.seq++),name:n,pc:false,init:'',active:true,tags:[]};
-  var b2 = (n.replace(/\s*\d+$/,'').trim() || n).toLowerCase();
-  var N = (isGM() && typeof NPCS!=='undefined' && NPCS) ? NPCS.filter(function(x){ var nm = (x.name||'').toLowerCase(); return nm===n.toLowerCase() || nm===b2; })[0] : null;
-  if(N){ var mx = numOf(N.hp); cr.npcId = N.id; cr.hp = mx==null ? '' : mx; cr.used = {a:{},s:{}}; }
-  S.creatures.push(cr);
-  var base = n.replace(/\s*\d+$/,'').trim() || n;
-  S.npcs[base] = (S.npcs[base]||0) + 1;
-  $('newName').value=''; $('npcList').hidden = true; renderCombatChange();
+  if(!isGM()) return;
+  var fields=e.currentTarget.elements;
+  var countField=fields.namedItem('npcCount'), nameField=fields.namedItem('npcFightName');
+  if($('npcAdd')?.disabled || !countField || !nameField) return;
+  var sourceField=fields.namedItem('newName'), source=sourceField.value.trim(), count=countField.valueAsNumber;
+  if(!source){
+    sourceField.setCustomValidity('Введи имя существа.');
+    sourceField.reportValidity();
+    return;
+  }
+  if(!Number.isInteger(count) || !countField.validity.valid) return;
+  if(!canEditSharedCombat()){
+    if($('npcAddStatus')) $('npcAddStatus').textContent=$('combatMessage').textContent;
+    return;
+  }
+  var name=nameField.value.trim() || source;
+  var npc=npcByName(source), hp=npc?numOf(npc.hp):null;
+  var next=1;
+  if(count>1){
+    var prefix=name.toLowerCase()+' ';
+    S.creatures.forEach(function(c){
+      if(c.pc || !c.name.toLowerCase().startsWith(prefix)) return;
+      var suffix=c.name.slice(prefix.length), number=Number(suffix);
+      if(/^\d+$/.test(suffix) && Number.isSafeInteger(number) && number<=Number.MAX_SAFE_INTEGER-count){
+        next=Math.max(next,number+1);
+      }
+    });
+  }
+  var idPrefix='n'+Date.now()+'-';
+  for(var i=0;i<count;i++){
+    var creature={id:idPrefix+(S.seq++),name:count===1?name:name+' '+(next+i),pc:false,
+      npcId:npc?npc.id:'',init:'',active:true,tags:[]};
+    if(npc){creature.hp=hp==null?'':hp;creature.used={a:{},s:{}};}
+    S.creatures.push(creature);
+  }
+  var base=npc?npc.name:npcBaseName(source);
+  S.npcs={...S.npcs,[base]:(Object.hasOwn(S.npcs,base)?S.npcs[base]:0)+count};
+  resetNpcAddForm();
+  renderCombatChange();
 };
 $('apply').onclick = function(){
   if(!isGM()) return;

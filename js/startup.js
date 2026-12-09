@@ -34,6 +34,10 @@ try{
         listen(fdb.collection('combatPlayerStates'),receiveCombatPlayerStates,function(err){
           combatSeen=false; combatStatus('Не удалось загрузить состояния героев: '+err.message);
         });
+        listen(fdb.collection('combat').doc('npcLinks'),receiveCombatNpcLinks,function(err){
+          combatNpcLinksError='Не удалось загрузить связи со статблоками НПС: '+err.message;
+          if(combatSnapshotCount) showSharedCombat();
+        });
         listen(fdb.collection('playerTags'),mergeTags,null,{includeMetadataChanges:true});
       }else if(playerPcId()){
         listen(fdb.collection('combatPlayerStates').doc(playerPcId()),function(doc){
@@ -44,7 +48,7 @@ try{
       listen(fdb.collection('combat').doc('state'), function(doc){
         COMBAT=doc.exists?doc.data()||{}:null;
         acceptCombatSettings(doc);
-        if(COMBAT && COMBAT.creatures) COMBAT.creatures.forEach(function(c){ if(c.name==='Амелия') c.name='Омела'; });
+        if(COMBAT && COMBAT.creatures) COMBAT.creatures.forEach(function(c){ if(c.pc && c.name==='Амелия') c.name='Омела'; });
         if(gm) receiveSharedCombat(doc.exists?doc.data():null);
         renderQueue(); renderFightMini();
       },null,{includeMetadataChanges:true});
@@ -53,5 +57,6 @@ try{
   });
 }catch(e){ fbErr = String(e); authReady = true; }
 
+if($('npcAdd') && typeof receiveCombatNpcLinks==='function') $('npcAdd').disabled=false;
 render();
 route();
