@@ -150,13 +150,13 @@ function extraHTML(c){
 function hpPct(cur,mx){ if(!mx || cur===''||cur==null||isNaN(cur)) return 0; return Math.max(0,Math.min(100,Math.round(cur/mx*100))); }
 function hpColor(p){ return p>50 ? 'var(--pc)' : p>25 ? 'var(--brass)' : 'var(--npc)'; }
 function spellInfo(N){ var parts=[]; if(N.showSpellInfo || N.mage){ if(N.dc!==''&&N.dc!=null) parts.push('<span>СЛ закл. <b>'+esc(N.dc)+'</b></span>'); if(N.spellAtk!==''&&N.spellAtk!=null) parts.push('<span>Мод. атаки закл. <b>'+esc(N.spellAtk)+'</b></span>'); } return parts.join(''); }
-function statHTML(c,N){
+function statHTML(c,N,previewNpc){
   var u=c.used||(c.used={}), mx=numOf(N.hp); if(!u.a)u.a={}; if(!u.s)u.s={}; if(!u.l)u.l={}; mx=numOf(N.hp), avatar=N.tokenImage||N.image||'', blocks={};
   var sourceName=(!c.pc && c.npcId && N.name) || c.name;
   var fightName=sourceName!==c.name?'<div class="stat-fight-name">'+esc(c.name)+'</div>':'';
   blocks.header=fightName+'<a class="stat-sheet-link" href="#'+(c.pc?'pcs':'npc')+'/'+N.id+'" target="_blank" rel="noopener" title="Открыть лист персонажа">'+(avatar?'<img class="npc-mini" src="'+escA(avatar)+'" alt="">':'')+'<span>'+esc(sourceName)+'</span></a>';
-  var healing=!c.pc && c.npcId
-    ?'<div class="hpcell heal"><span>Лечение</span><input type="number" data-act="heal" aria-label="Лечение" placeholder="0"></div>':'';
+  var healing=!c.pc && (c.npcId || previewNpc)
+    ?'<div class="hpcell heal"><span>Лечение</span><input type="number" data-act="heal" aria-label="Лечение" placeholder="0"'+(previewNpc?' readonly':'')+'></div>':'';
   blocks.hp='<div class="hpbox'+(healing?' with-healing':'')+'"><div class="hpcell"><span>Max ХП</span><b>'+(mx==null?'—':mx)+'</b></div><div class="hpcell cur"><span>Текущие ХП</span><input type="number" data-hpid="'+c.id+'" data-act="hp" value="'+(c.hp==null?'':c.hp)+'"></div><div class="hpcell dmg"><span>Урон</span><input class="damage" type="number" data-act="dmg" placeholder="0"></div>'+healing+'<div class="hpbar"><i data-hpbar="'+c.id+'" style="width:'+hpPct(c.hp,mx)+'%;background:'+hpColor(hpPct(c.hp,mx))+'"></i></div></div>';
   var mini='<div class="ministats"><div><span>КД</span><b>'+esc(N.ac||'—')+'</b></div><div><span>БМ</span><b>'+dashS(N.cr)+'</b></div><div><span>П. вним.</span><b>'+dashS(passiveOf(N))+'</b></div>';
   if(!N.mage&&spellInfo(N)) mini+='<div><span>СЛ закл.</span><b>'+dashS(N.dc)+'</b></div><div><span>Атака закл.</span><b>'+dashS(N.spellAtk)+'</b></div>';

@@ -4,6 +4,9 @@ function clearActiveSheet(){
   ed = null;
   edId = null;
 }
+function sheetStatPreviewHTML(){
+  return statHTML({id:'npc-preview',name:ed.name||'Название NPC',hp:ed.hp,used:{a:{},s:{},l:{},lock:{}}},ed,HK==='npc');
+}
 function openSheetEditor(root, parts, source){
   var path = '#'+parts.join('/'), draft = sheetDrafts.get(path);
   if(!draft || (!draft.dirty && !draft.pending && !draft.imageJob && !draft.message)){
@@ -26,7 +29,7 @@ function openSheetEditor(root, parts, source){
   var preview = root.querySelector('#npcStatPreview');
   if(preview){
     try{
-      preview.innerHTML = statHTML({id:'npc-preview',name:ed.name||'Название NPC',hp:ed.hp,used:{a:{},s:{},l:{},lock:{}}},ed);
+      preview.innerHTML = sheetStatPreviewHTML();
     }catch(err){
       preview.innerHTML = '<p class="note">Не удалось построить предпросмотр: '+esc(err.message||err)+'</p>';
     }
@@ -184,14 +187,14 @@ function bindSheet(R){
     Array.prototype.forEach.call(R.querySelectorAll('[data-p="initiative"]'),function(x){if(ed.initiative===''||ed.initiative==null)x.value=initiativeModOf(ed)==null?'':initiativeModOf(ed);});
     Array.prototype.forEach.call(R.querySelectorAll('[data-p^="saveOverrides."]'),function(x){var k=x.dataset.p.split('.')[1];if(!ed.saveOverrides||ed.saveOverrides[k]===''||ed.saveOverrides[k]==null)x.value=saveBonus(ed,k)==null?'':saveBonus(ed,k);});
     Array.prototype.forEach.call(R.querySelectorAll('[data-p^="skillOverrides."]'),function(x){var k=x.dataset.p.slice('skillOverrides.'.length);if(!ed.skillOverrides||ed.skillOverrides[k]===''||ed.skillOverrides[k]==null)x.value=skillBonus(ed,k)==null?'':skillBonus(ed,k);});
-    var preview=R.querySelector('#npcStatPreview'); if(preview){try{preview.innerHTML=statHTML({id:'npc-preview',name:ed.name||'Название NPC',hp:ed.hp,used:{a:{},s:{},l:{},lock:{}}},ed);}catch(err){preview.innerHTML='<p class="note">Предпросмотр временно недоступен.</p>';}}
+    var preview=R.querySelector('#npcStatPreview'); if(preview){try{preview.innerHTML=sheetStatPreviewHTML();}catch(err){preview.innerHTML='<p class="note">Предпросмотр временно недоступен.</p>';}}
   }
   function onField(el){
     activeSheetDraft.dirty = true;
     var v = el.type==='checkbox' ? el.checked : el.value;
     if(el.dataset.num) v = v==='' ? '' : +v;
     setP(el.dataset.p, v);
-    var preview=R.querySelector('#npcStatPreview'); if(preview){try{preview.innerHTML=statHTML({id:'npc-preview',name:ed.name||'Название NPC',hp:ed.hp,used:{a:{},s:{},l:{},lock:{}}},ed);}catch(err){preview.innerHTML='<p class="note">Предпросмотр временно недоступен.</p>';}}
+    var preview=R.querySelector('#npcStatPreview'); if(preview){try{preview.innerHTML=sheetStatPreviewHTML();}catch(err){preview.innerHTML='<p class="note">Предпросмотр временно недоступен.</p>';}}
     if(/^stats\./.test(el.dataset.p) || /^modOverrides\./.test(el.dataset.p) || el.dataset.p==='cr') refreshMods();
     if(el.dataset.re) again();
   }

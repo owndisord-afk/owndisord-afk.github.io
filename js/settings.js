@@ -114,7 +114,7 @@ function settingsPreviewHTML(n){
   var old=STAT_ORDER;
   STAT_ORDER=settingsOrderDraft.slice();
   try{
-    return statHTML({id:'settings-preview',name:n.name,hp:n.hp,used:{a:{},s:{},l:{},lock:{}}},n);
+    return statHTML({id:'settings-preview',name:n.name,hp:n.hp,used:{a:{},s:{},l:{},lock:{}}},n,true);
   }finally{STAT_ORDER=old;}
 }
 function renderSettings(){
