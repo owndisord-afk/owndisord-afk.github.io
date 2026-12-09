@@ -35,7 +35,8 @@ var NOTES = ['1 мин','10 мин','до конца сл. хода','до на�
 var STATE_LIST = BASE.slice();
 var STATE_DESCRIPTIONS = {};
 var STAT_ORDER_DEFAULT=['header','hp','ministats','saves','skills','actions','legendary','spells','defenses'];
-var STAT_ORDER=STAT_ORDER_DEFAULT.slice(), settingsOrderDraft=null;
+var STAT_COLLAPSED_DEFAULT=['actions','legendary','spells','defenses'];
+var STAT_ORDER=STAT_ORDER_DEFAULT.slice(), STAT_COLLAPSED=STAT_COLLAPSED_DEFAULT.slice();
 var PC_NAMES = []; // Игроки подгружаются из коллекции pcs в Firestore
 function newFightId(){ return 'fight-'+Date.now()+'-'+Math.random().toString(36).slice(2,9); }
 
@@ -150,7 +151,7 @@ function extraHTML(c){
 function hpPct(cur,mx){ if(!mx || cur===''||cur==null||isNaN(cur)) return 0; return Math.max(0,Math.min(100,Math.round(cur/mx*100))); }
 function hpColor(p){ return p>50 ? 'var(--pc)' : p>25 ? 'var(--brass)' : 'var(--npc)'; }
 function spellInfo(N){ var parts=[]; if(N.showSpellInfo || N.mage){ if(N.dc!==''&&N.dc!=null) parts.push('<span>СЛ закл. <b>'+esc(N.dc)+'</b></span>'); if(N.spellAtk!==''&&N.spellAtk!=null) parts.push('<span>Мод. атаки закл. <b>'+esc(N.spellAtk)+'</b></span>'); } return parts.join(''); }
-function statHTML(c,N,previewNpc){
+function statHTML(c,N,previewNpc,layout){
   var u=c.used||(c.used={}), mx=numOf(N.hp); if(!u.a)u.a={}; if(!u.s)u.s={}; if(!u.l)u.l={}; mx=numOf(N.hp), avatar=N.tokenImage||N.image||'', blocks={};
   var sourceName=(!c.pc && c.npcId && N.name) || c.name;
   var fightName=sourceName!==c.name?'<div class="stat-fight-name">'+esc(c.name)+'</div>':'';
@@ -196,20 +197,33 @@ function statHTML(c,N,previewNpc){
   blocks.spells=N.mage?spell:'';
   var def='';[['imm','Иммунитет'],['res','Сопротивление'],['vul','Уязвимость']].forEach(function(l){if((N[l[0]]||[]).length)def+='<p style="margin:8px 0 0"><b>'+l[1]+':</b> '+N[l[0]].map(esc).join(', ')+'</p>';});
   blocks.defenses=def;
-  var order=Array.isArray(STAT_ORDER)?STAT_ORDER.slice():STAT_ORDER_DEFAULT.slice(), h='<div class="blk" data-id="'+c.id+'">';
-  order.forEach(function(k){if(blocks[k])h+=blocks[k];});
+  var order=layout?.order||STAT_ORDER, collapsed=layout?.collapsed||[], hidden='';
+  var h='<div class="blk" data-id="'+c.id+'">';
+  order.forEach(function(key){
+    if(!blocks[key]) return;
+    if(collapsed.includes(key)) hidden+=blocks[key];
+    else h+=blocks[key];
+  });
+  if(hidden){
+    var label=collapsed.includes('header')?'Подробности · '+esc(c.name):'Подробности';
+    h+='<details class="stat-details"'+(layout.open?' open':'')+'><summary>'+label+'</summary><div>'+hidden+'</div></details>';
+  }
   return h+'</div>';
 }
 
 function renderStat(){
-  var cur = '', rest = '';
+  var cur = '', rest = '', list=$('statAll');
+  var opened=new Set(Array.from(list.querySelectorAll('.stat-details[open]'),function(details){
+    return details.parentElement.dataset.id;
+  }));
   if(isGM()) S.creatures.forEach(function(c){
     if(!c.active) return;
     var N = npcOf(c); if(!N) return;
-    if(c.id===S.turn) cur = statHTML(c,N); else rest += statHTML(c,N);
+    if(c.id===S.turn) cur = statHTML(c,N);
+    else rest += statHTML(c,N,false,{collapsed:STAT_COLLAPSED,open:opened.has(c.id)});
   });
   $('stat').innerHTML = cur || '<div class="placeholder">Здесь появится статблок непися, когда подойдёт его ход</div>';
-  $('statAll').innerHTML = rest || '<p class="note">Статблоки неписей, добавленных в бой из базы, будут здесь.</p>';
+  list.innerHTML = rest || '<p class="note">Статблоки неписей, добавленных в бой из базы, будут здесь.</p>';
 }
 (function(){
   var tracker=$('v-tracker'), nav=document.querySelector('nav.top');

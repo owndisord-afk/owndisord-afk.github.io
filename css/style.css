@@ -175,6 +175,10 @@ body.guest main{grid-template-columns:1fr}
 .bigstats div{flex:1;min-width:90px;max-width:170px;text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
 .bigstats span{display:block;color:var(--muted);font-size:14px}.bigstats b{font-size:34px;color:var(--brass);line-height:1.2}
 #stat .blk,#statAll .blk{background:var(--panel2)}
+.stat-details{margin-top:10px;border:1px solid var(--line);border-radius:8px;padding:0 10px}
+.stat-details summary{padding:7px 0;color:var(--brass);cursor:pointer;font-weight:600;overflow-wrap:anywhere}
+.stat-details[open]>div{padding-bottom:10px}
+.stat-details>div>.sep:first-child{display:none}
 .tag.expired{background:#5a2323;border-color:var(--npc)}
 .tag.inf{background:#1f3f48;border-color:var(--pc)}
 .tn.dend{color:#ff9a92;font-style:normal;font-weight:700}
@@ -298,6 +302,13 @@ nav.top .authbox .auth-email{min-width:0;overflow:hidden;text-overflow:ellipsis;
 .settings-stat-layout{display:grid;grid-template-columns:minmax(440px,.9fr) minmax(600px,1.1fr);gap:26px;align-items:start;width:100%;max-width:1900px;margin:0 auto;padding:0;box-sizing:border-box}
 .settings-stat-controls,.settings-stat-preview{min-width:0}
 .settings-stat-controls>.blk{margin-top:0}
+.stat-order-group+.stat-order-group{margin-top:12px}
+.stat-order-group h3{margin:0 0 8px;font-size:15px;color:var(--brass)}
+.stat-order-items{display:grid;gap:6px}
+.stat-order-items>.note{margin:0}
+.stat-order-row{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,auto);gap:4px;align-items:center;padding:5px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel2);cursor:grab}
+.stat-order-row span{overflow-wrap:anywhere}
+.stat-order-row button{padding-inline:6px}
 .settings-stat-preview{position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:auto;padding:0 4px 12px 0}
 .settings-stat-preview>.blk{margin:0}
 .settings-stat-preview #settingsStatPreview{min-width:0}

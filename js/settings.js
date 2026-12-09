@@ -1,17 +1,22 @@
-var settingsConditionsDraft=null, settingsReady=false, settingsSaved=null, settingsSelectedNpc='', newConditionText='';
+var settingsConditionsDraft=null, settingsOrderDraft=null, settingsReady=false, settingsSaved=null, settingsSelectedNpc='', newConditionText='';
 var settingsEdits={}, settingsWrites={}, settingsMessages={}, settingsConflicts={};
+var STAT_COLLAPSED_PREFIX='collapsed:';
 function settingsPage(){return location.hash.split('/')[0]==='#settings'?(location.hash.split('/')[1]||'').split('?')[0]:'';}
 function readCombatSettings(data){
   data=data||{};
-  var order=Array.isArray(data.statOrder)?data.statOrder.filter(function(key,index,list){
+  var savedOrder=Array.isArray(data.statOrder)?data.statOrder:[];
+  var order=savedOrder.filter(function(key,index,list){
     return STAT_ORDER_DEFAULT.indexOf(key)>=0 && list.indexOf(key)===index;
-  }):[];
+  });
   STAT_ORDER_DEFAULT.forEach(function(key){if(order.indexOf(key)<0) order.push(key);});
+  // Keep the selection in statOrder so older clients can still read the section order.
+  var folded=savedOrder.find(function(key){return typeof key==='string' && key.startsWith(STAT_COLLAPSED_PREFIX);});
+  var collapsed=folded?folded.slice(STAT_COLLAPSED_PREFIX.length).split(','):STAT_COLLAPSED_DEFAULT;
   var conditions=Array.isArray(data.conditions)?data.conditions.map(String):BASE.slice();
   var descriptions=data.conditionDescriptions||{};
   return {
     conditions:conditions.map(function(name){return {name:name,description:String(Object.hasOwn(descriptions,name)?descriptions[name]:'')};}),
-    statblock:order
+    statblock:{order:order,collapsed:order.filter(function(key){return collapsed.includes(key);})}
   };
 }
 function settingsValue(settings,kind){return JSON.stringify(settings[kind]);}
@@ -20,7 +25,12 @@ function resetSettingsSession(){
   settingsSelectedNpc=''; newConditionText=''; settingsEdits={}; settingsWrites={}; settingsMessages={}; settingsConflicts={};
   var defaults=readCombatSettings(null);
   STATE_LIST=defaults.conditions.map(function(row){return row.name;});
-  STATE_DESCRIPTIONS={}; STAT_ORDER=defaults.statblock;
+  STATE_DESCRIPTIONS={}; STAT_ORDER=defaults.statblock.order; STAT_COLLAPSED=defaults.statblock.collapsed;
+}
+function applyStatblockSettings(template){
+  var changed=JSON.stringify([STAT_ORDER,STAT_COLLAPSED])!==JSON.stringify([template.order,template.collapsed]);
+  STAT_ORDER=template.order; STAT_COLLAPSED=template.collapsed;
+  if(changed && isGM()) renderStat();
 }
 function acceptCombatSettings(doc){
   if(!settingsReady && !doc.exists && doc.metadata && doc.metadata.fromCache) return;
@@ -28,9 +38,9 @@ function acceptCombatSettings(doc){
   settingsSaved=next; settingsReady=true;
   STATE_LIST=next.conditions.map(function(row){return row.name;});
   STATE_DESCRIPTIONS=Object.fromEntries(next.conditions.map(function(row){return [row.name,row.description];}));
-  STAT_ORDER=next.statblock;
+  applyStatblockSettings(next.statblock);
   if(!settingsEdits.conditions) settingsConditionsDraft=next.conditions.map(function(row){return Object.assign({},row);});
-  if(!settingsEdits.statblock) settingsOrderDraft=next.statblock.slice();
+  if(!settingsEdits.statblock) settingsOrderDraft=next.statblock;
   if(isGM() && (page==='conditions'||page==='statblock') && !settingsEdits[page] &&
     (!before || settingsValue(before,page)!==settingsValue(next,page))) renderSettings();
 }
@@ -56,7 +66,7 @@ function updateSettingsButtons(kind){
     if(kind==='conditions'){
       settingsConditionsDraft=settingsSaved.conditions.map(function(row){return Object.assign({},row);});
       newConditionText='';
-    }else settingsOrderDraft=settingsSaved.statblock.slice();
+    }else settingsOrderDraft=settingsSaved.statblock;
     renderSettings();
   };
 }
@@ -91,10 +101,11 @@ function saveCombatSettings(kind,patch,success){
     if(settingsWrites[kind]!==write) return;
     delete settingsWrites[kind]; delete settingsConflicts[kind];
     if(settingsValue(settingsSaved,kind)===edit.base) settingsSaved[kind]=proposed[kind];
+    if(kind==='statblock') applyStatblockSettings(settingsSaved.statblock);
     if(edit.version===version){
       delete settingsEdits[kind];
       if(kind==='conditions') settingsConditionsDraft=settingsSaved.conditions.map(function(row){return Object.assign({},row);});
-      else settingsOrderDraft=settingsSaved.statblock.slice();
+      else settingsOrderDraft=settingsSaved.statblock;
     }else edit.base=settingsValue(proposed,kind);
     showSettingsMessage(kind,success);
     if(settingsPage()===kind){
@@ -111,11 +122,70 @@ function saveCombatSettings(kind,patch,success){
 }
 function settingsPreviewHTML(n){
   if(!n) return '<p class="note">Создайте NPC, чтобы увидеть предпросмотр.</p>';
-  var old=STAT_ORDER;
-  STAT_ORDER=settingsOrderDraft.slice();
-  try{
-    return statHTML({id:'settings-preview',name:n.name,hp:n.hp,used:{a:{},s:{},l:{},lock:{}}},n,true);
-  }finally{STAT_ORDER=old;}
+  return statHTML({id:'settings-preview',name:n.name,hp:n.hp,used:{a:{},s:{},l:{},lock:{}}},n,true,settingsOrderDraft);
+}
+function statOrderGroupHTML(title,folded,labels){
+  var keys=settingsOrderDraft.order.filter(function(key){return settingsOrderDraft.collapsed.includes(key)===folded;});
+  return '<section class="stat-order-group" data-stat-group="'+(folded?'collapsed':'visible')+'"><h3>'+title+'</h3>'+
+    '<div class="stat-order-items">'+keys.map(function(key,index){
+      var label=labels[key], transfer=folded?'Показать':'Свернуть';
+      return '<div class="stat-order-row" data-stat-key="'+key+'" draggable="true"><span>'+esc(label)+'</span>'+
+        '<button type="button" class="small" data-stat-action="up" aria-label="'+escA(label+' — выше')+'"'+(index===0?' disabled':'')+'>↑</button>'+
+        '<button type="button" class="small" data-stat-action="down" aria-label="'+escA(label+' — ниже')+'"'+(index===keys.length-1?' disabled':'')+'>↓</button>'+
+        '<button type="button" class="small" data-stat-action="transfer" aria-label="'+escA(transfer+' — '+label)+'">'+transfer+'</button></div>';
+    }).join('')+(keys.length?'':'<p class="note">Перетащите сюда раздел.</p>')+'</div></section>';
+}
+function changeStatOrder(key,folded,anchor,after){
+  var draft=settingsOrderDraft, order=draft.order.slice(), from=order.indexOf(key);
+  if(from<0 || key===anchor) return false;
+  if(anchor){
+    order.splice(from,1);
+    order.splice(order.indexOf(anchor)+(after?1:0),0,key);
+  }
+  var collapsed=order.filter(function(item){return item===key?folded:draft.collapsed.includes(item);});
+  var next={order:order,collapsed:collapsed};
+  if(JSON.stringify(next)===JSON.stringify(draft)) return false;
+  markSettingsEdit('statblock');
+  settingsOrderDraft=next;
+  renderSettings();
+  return true;
+}
+function bindStatOrderControls(list){
+  var dragged='';
+  list.addEventListener('click',function(e){
+    var button=e.target.closest('[data-stat-action]');
+    if(!button) return;
+    var row=button.closest('[data-stat-key]'), key=row.dataset.statKey, action=button.dataset.statAction;
+    var folded=row.closest('[data-stat-group]').dataset.statGroup==='collapsed';
+    var peer=action==='up'?row.previousElementSibling:row.nextElementSibling;
+    var moved=action==='transfer'?changeStatOrder(key,!folded):
+      peer && changeStatOrder(key,folded,peer.dataset.statKey,action==='down');
+    if(moved){
+      var updated=$('statOrderList').querySelector('[data-stat-key="'+key+'"]');
+      (updated.querySelector('[data-stat-action="'+action+'"]:not(:disabled)')||updated.querySelector('[data-stat-action="transfer"]')).focus({preventScroll:true});
+    }
+  });
+  list.addEventListener('dragstart',function(e){
+    var row=e.target.closest('[data-stat-key]');
+    if(!row) return;
+    dragged=row.dataset.statKey;
+    e.dataTransfer.effectAllowed='move';
+    e.dataTransfer.setData('text/plain',dragged);
+  });
+  list.addEventListener('dragend',function(){dragged='';});
+  list.addEventListener('dragover',function(e){
+    if(!dragged || !e.target.closest('[data-stat-group]')) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect='move';
+  });
+  list.addEventListener('drop',function(e){
+    var group=e.target.closest('[data-stat-group]');
+    if(!dragged || !group) return;
+    e.preventDefault();
+    var row=e.target.closest('[data-stat-key]'), rect=row?.getBoundingClientRect();
+    changeStatOrder(dragged,group.dataset.statGroup==='collapsed',row?.dataset.statKey,rect && e.clientY>rect.top+rect.height/2);
+    dragged='';
+  });
 }
 function renderSettings(){
   var R=$('settingsRoot');if(!R)return;if(!isGM()){R.innerHTML='<h1>Только для мастера</h1>';return;}
@@ -152,10 +222,21 @@ function renderSettings(){
   }
   if(page==='statblock'){
     var npcs=Array.isArray(NPCS)?NPCS:[], chosen=new URLSearchParams(location.hash.split('?')[1]||'').get('npc')||settingsSelectedNpc, n=npcs.filter(function(x){return x.id===chosen;})[0]||npcs[0]||null;
-    R.innerHTML='<div class="bar"><a class="btn" href="#settings">← Настройки</a><h1>Шаблон статблока</h1><button class="bigY" id="saveStatOrder">Сохранить порядок</button></div><div class="settings-stat-layout"><div class="settings-stat-controls"><div class="blk"><h2 style="margin-top:0">Порядок блоков</h2><p class="note">Перемещайте блоки стрелками. Этот порядок используется в бою и в предпросмотре.</p><div id="statOrderList">'+settingsOrderDraft.map(function(k,i){return '<div class="bar" style="margin:6px 0"><span style="flex:1">'+esc(labels[k]||k)+'</span><button class="small" data-order-up="'+i+'"'+(i===0?' disabled':'')+'>↑</button><button class="small" data-order-down="'+i+'"'+(i===settingsOrderDraft.length-1?' disabled':'')+'>↓</button></div>';}).join('')+'</div><p class="note" id="settingsMsg" role="status"></p><button id="reloadSettingsDraft" type="button" hidden>Загрузить сохранённое</button></div></div><aside class="settings-stat-preview"><div class="blk"><h2 style="margin-top:0">Предпросмотр боевого статблока</h2><label for="statPreviewNpc">Выберите NPC</label><select id="statPreviewNpc" style="max-width:100%;width:100%">'+(npcs.length?npcs.map(function(x){return '<option value="'+escA(x.id)+'"'+(n&&x.id===n.id?' selected':'')+'>'+esc(x.name||'Без имени')+'</option>';}).join(''):'<option value="">Нет NPC в базе</option>')+'</select><div id="settingsStatPreview" style="margin-top:14px">'+settingsPreviewHTML(n)+'</div></div></aside></div>';
+    R.innerHTML='<div class="bar"><a class="btn" href="#settings">← Настройки</a><h1>Шаблон статблока</h1><button class="bigY" id="saveStatOrder">Сохранить шаблон</button></div>'+
+      '<div class="settings-stat-layout"><div class="settings-stat-controls"><div class="blk">'+
+      '<p class="note">Перетащите разделы между списками. У текущего НПС все разделы раскрыты.</p>'+
+      '<div id="statOrderList">'+statOrderGroupHTML('Всегда видно',false,labels)+statOrderGroupHTML('Свёрнуто',true,labels)+'</div>'+
+      '<p class="note" id="settingsMsg" role="status"></p><button id="reloadSettingsDraft" type="button" hidden>Загрузить сохранённое</button></div></div>'+
+      '<aside class="settings-stat-preview"><div class="blk"><h2 style="margin-top:0">Предпросмотр НПС вне текущего хода</h2>'+
+      '<label for="statPreviewNpc">Выберите NPC</label><select id="statPreviewNpc" style="max-width:100%;width:100%">'+
+      (npcs.length?npcs.map(function(x){return '<option value="'+escA(x.id)+'"'+(n&&x.id===n.id?' selected':'')+'>'+esc(x.name||'Без имени')+'</option>';}).join(''):'<option value="">Нет NPC в базе</option>')+
+      '</select><div id="settingsStatPreview" style="margin-top:14px">'+settingsPreviewHTML(n)+'</div></div></aside></div>';
     $('statPreviewNpc').onchange=function(){settingsSelectedNpc=this.value;var x=npcs.find(function(n){return n.id===settingsSelectedNpc;});$('settingsStatPreview').innerHTML=settingsPreviewHTML(x);};
-    R.querySelectorAll('[data-order-up],[data-order-down]').forEach(function(btn){btn.onclick=function(){var i=+(btn.dataset.orderUp!=null?btn.dataset.orderUp:btn.dataset.orderDown),j=i+(btn.dataset.orderUp!=null?-1:1);if(j<0||j>=settingsOrderDraft.length)return;markSettingsEdit(page);var x=settingsOrderDraft[i];settingsOrderDraft[i]=settingsOrderDraft[j];settingsOrderDraft[j]=x;renderSettings();};});
-    $('saveStatOrder').onclick=function(){saveCombatSettings(page,{statOrder:settingsOrderDraft.slice()},'Порядок статблока сохранён.');};
+    bindStatOrderControls($('statOrderList'));
+    $('saveStatOrder').onclick=function(){
+      var encoded=STAT_COLLAPSED_PREFIX+settingsOrderDraft.collapsed.join(',');
+      saveCombatSettings(page,{statOrder:settingsOrderDraft.order.concat(encoded)},'Шаблон статблока сохранён.');
+    };
     updateSettingsButtons(page);
     return;
   }
