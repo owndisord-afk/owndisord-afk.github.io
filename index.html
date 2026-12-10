@@ -8,7 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>ДНД — Кампания</title>
-<link rel="stylesheet" href="./css/style.css?v=15">
+<link rel="stylesheet" href="./css/style.css?v=17">
 </head>
 <body class="guest">
 <nav class="top" aria-label="Главная навигация">
@@ -89,18 +89,22 @@
   <div class="article-layout"><aside class="article-list"><h2>Библиотека</h2><div id="articleList"><p class="note">Загрузка…</p></div></aside><article class="article-paper" id="articlePaper"><div id="articleTitle" class="doc"><h2>Выберите статью</h2><p class="note">Статьи будут отображаться здесь.</p></div><div id="articleEditorArea" hidden><input id="articleTitleInput" class="article-title-input" placeholder="Название статьи"><div class="article-toolbar" id="articleToolbar"><button data-cmd="bold"><b>Ж</b></button><button data-cmd="italic"><i>К</i></button><button data-cmd="underline"><u>Ч</u></button><button data-cmd="formatBlock" data-val="h2">Заголовок</button><button data-cmd="formatBlock" data-val="h3">Подзаголовок</button><button data-cmd="insertUnorderedList">• Список</button><button data-cmd="insertOrderedList">1. Список</button><button data-cmd="formatBlock" data-val="blockquote">Цитата</button><button id="articleImage">＋ Изображение</button><button id="articleLink">Ссылка</button></div><div id="articleEditor" class="article-editor" contenteditable="true"></div><input id="articleImageFile" type="file" accept="image/*" hidden></div><div class="article-meta" id="articleMeta"></div></article></div>
 </div></div>
 <div class="view gm-only" id="v-music">
-  <div class="pagehead">
-    <h1>Музыка</h1>
-    <button id="musicEdit" type="button" class="primary" aria-pressed="false" disabled>Редактировать</button>
-  </div>
   <div class="music-library">
+    <div class="music-header">
+      <h1>Музыка</h1>
+      <button id="musicEdit" type="button" aria-pressed="false" aria-controls="musicAdd" disabled>Редактировать</button>
+    </div>
+    <form id="musicAdd" class="music-form" hidden>
+      <div class="music-form-fields">
+        <label>Название плейлиста <input name="title" maxlength="120" required></label>
+        <label>HTML-код iframe Яндекс Музыки <textarea name="embed" rows="2" maxlength="8192" required></textarea></label>
+      </div>
+      <div class="music-form-actions">
+        <button type="submit" class="primary">Добавить плейлист</button>
+      </div>
+    </form>
     <p id="musicStatus" class="note" role="status"></p>
     <p id="musicActive" class="note" role="status" hidden></p>
-    <form id="musicAdd" class="music-form" hidden>
-      <label>Название <input name="title" maxlength="120" required></label>
-      <label>HTML-код iframe Яндекс Музыки <textarea name="embed" rows="3" maxlength="8192" required></textarea></label>
-      <button type="submit" class="primary">Добавить плейлист</button>
-    </form>
     <p id="musicEmpty" class="note" hidden>В библиотеке пока нет плейлистов.</p>
     <div id="musicCards"></div>
   </div>
