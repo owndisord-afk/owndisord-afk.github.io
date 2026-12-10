@@ -55,6 +55,26 @@ service cloud.firestore {
       allow write: if isGM();
     }
 
+    match /music/library {
+      allow read: if isGM();
+      allow create, update: if isGM()
+        && request.resource.data.keys().hasOnly(['order'])
+        && request.resource.data.get('order', null) is list;
+    }
+
+    match /music/{playlistId} {
+      allow read: if isGM();
+      allow delete: if isGM() && playlistId != 'library';
+      allow create, update: if isGM() && playlistId != 'library'
+        && request.resource.data.keys().hasOnly(['title', 'url'])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 120
+        && request.resource.data.url is string
+        && request.resource.data.url.size() <= 1024
+        && request.resource.data.url.matches('^https://music[.]yandex[.](ru|com|kz)/iframe/#?(playlists?|album|track)/[A-Za-z0-9_-][A-Za-z0-9_.-]*(/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*/?$');
+    }
+
     match /calendar/{id} {
       allow read: if campaignMember();
       allow write: if isGM();

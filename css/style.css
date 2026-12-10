@@ -380,3 +380,29 @@ nav.top .authbox .auth-email{min-width:0;overflow:hidden;text-overflow:ellipsis;
 .statistics-layout li a[aria-current]{border-color:var(--brass)}
 .statistics-events{padding-left:1.4em}
 @media(max-width:760px){.statistics-layout{grid-template-columns:1fr}}
+/* Keep the live music frame mounted while showing it in the battle navigation. */
+#v-music:not(.on){display:block;position:absolute;top:0;left:-10000px;visibility:hidden}
+body.guest #v-music{display:none}
+.music-library{max-width:1200px;margin:0 auto;padding:0 24px 36px}
+#musicStatus:empty{display:none}
+#musicActive{color:var(--brass)}
+.music-form:not([hidden]){display:grid;justify-items:start;gap:12px;max-width:520px;margin:16px 0;padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.music-form label{display:grid;gap:5px;width:100%}
+.music-form textarea{width:100%;font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:7px 11px;resize:vertical}
+#musicCards{display:grid;grid-template-columns:repeat(auto-fit, minmax(225px, 1fr));gap:14px;align-items:start;margin-top:16px}
+.music-card{display:grid;justify-items:center;gap:10px;min-width:0;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.music-card.active{border-color:var(--brass)}
+.music-card h2{margin:0;text-align:center;overflow-wrap:anywhere}
+.music-card-tools[hidden]{display:none}
+.music-card-tools{justify-content:center}
+.music-drag{cursor:grab;padding:0 6px;font-size:21px;line-height:1.2;color:var(--brass);user-select:none}
+.music-dragging iframe{pointer-events:none}
+.music-drop-target{outline:2px dashed var(--brass);outline-offset:-4px}
+.music-frame{display:block;border:0;width:199px;height:350px}
+#battleMusicSlot:not([hidden]){flex:0 0 300px;height:60px}
+body.music-in-battle #v-music:not(.on) .music-card.active .music-frame{visibility:visible;position:fixed;left:var(--music-battle-x);top:var(--music-battle-y);width:300px;height:60px;z-index:2001}
+@media(max-width:700px){
+  body.music-in-battle nav.top{padding-inline:10px}
+  #battleMusicSlot:not([hidden]){order:1;margin-inline:auto}
+  .music-library{padding-inline:14px}
+}
