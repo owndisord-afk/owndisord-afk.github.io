@@ -380,7 +380,7 @@ nav.top .authbox .auth-email{min-width:0;overflow:hidden;text-overflow:ellipsis;
 .statistics-layout li a[aria-current]{border-color:var(--brass)}
 .statistics-events{padding-left:1.4em}
 @media(max-width:760px){.statistics-layout{grid-template-columns:1fr}}
-/* Keep the live music frame mounted while showing it in the battle navigation. */
+/* Keep the live music frame mounted while showing it in the shared navigation. */
 #v-music:not(.on){display:block;position:absolute;top:0;left:-10000px;visibility:hidden}
 body.guest #v-music{display:none}
 .music-library{max-width:1200px;margin:0 auto;padding:24px 24px 36px}
@@ -409,16 +409,33 @@ body.guest #v-music{display:none}
 .music-card{display:grid;flex:0 0 199px;grid-template-columns:minmax(0,1fr);gap:10px}
 .music-card h2{margin:0;overflow-wrap:anywhere}
 .music-card.active h2{color:var(--brass)}
+.music-card-player{min-height:350px}
+.music-card-pinned-note{display:none;margin:0}
+.music-player-pinned .music-card.active .music-card-pinned-note{display:block}
 .music-card-tools[hidden]{display:none}
 .music-drag{cursor:grab;padding:0 6px;font-size:21px;line-height:1.2;color:var(--brass);user-select:none}
 .music-dragging iframe{pointer-events:none}
 .music-drop-target{outline:2px dashed var(--brass);outline-offset:4px}
 .music-frame{display:block;border:0;width:199px;height:350px}
-#battleMusicSlot:not([hidden]){flex:0 0 300px;height:60px}
-body.music-in-battle #v-music:not(.on) .music-card.active .music-frame{visibility:visible;position:fixed;left:var(--music-battle-x);top:var(--music-battle-y);width:300px;height:60px;z-index:2001}
+#musicNavSlot:not([hidden]){flex:0 0 300px;height:60px}
+body.music-player-pinned .music-card.active .music-frame{
+  visibility:visible;position:fixed;left:var(--music-player-x);top:var(--music-player-y);
+  width:300px;height:60px;z-index:2001;
+}
+@media(min-width:761px){
+  body.music-player-pinned .article-list{top:calc(var(--music-nav-height,81px) + 12px)}
+}
+@media(min-width:951px){
+  body.music-player-pinned #fightMiniSidebar{top:var(--music-nav-height,81px)}
+  body.music-player-pinned .npc-edit-preview,
+  body.music-player-pinned .settings-stat-preview{
+    top:calc(var(--music-nav-height,81px) + 12px);
+    max-height:calc(100vh - var(--music-nav-height,81px) - 28px);
+  }
+}
 @media(max-width:700px){
-  body.music-in-battle nav.top{padding-inline:10px}
-  #battleMusicSlot:not([hidden]){order:1;margin-inline:auto}
+  body.music-player-pinned nav.top{padding-inline:10px}
+  #musicNavSlot:not([hidden]){order:1;margin-inline:auto}
   .music-library{padding:18px 14px 36px}
 }
 @media(max-width:600px){

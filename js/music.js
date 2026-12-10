@@ -4,7 +4,7 @@ const musicLibrary = (() => {
   const activeStatus = $('musicActive');
   const edit = $('musicEdit');
   const form = $('musicAdd');
-  const slot = $('battleMusicSlot');
+  const slot = $('musicNavSlot');
   const nav = slot.closest('nav');
   const entries = new Map();
   const embedPattern = /^https:\/\/music\.yandex\.(ru|com|kz)\/iframe\/#?(playlists?|album|track)\/[A-Za-z0-9_-][A-Za-z0-9_.-]*(\/[A-Za-z0-9_-][A-Za-z0-9_.-]*)*\/?$/;
@@ -39,30 +39,31 @@ const musicLibrary = (() => {
     frame.allow = 'autoplay; encrypted-media';
     frame.src = entry.url;
     if (entry.frame) entry.frame.replaceWith(frame);
-    else entry.card.append(frame);
+    else entry.player.append(frame);
     entry.frame = frame;
   }
 
-  function positionBattleFrame() {
+  function positionPinnedFrame() {
     if (slot.hidden) return;
     const rect = slot.getBoundingClientRect();
-    cards.style.setProperty('--music-battle-x', rect.left + 'px');
-    cards.style.setProperty('--music-battle-y', rect.top + 'px');
+    cards.style.setProperty('--music-player-x', rect.left + 'px');
+    cards.style.setProperty('--music-player-y', rect.top + 'px');
+    document.body.style.setProperty('--music-nav-height', nav.offsetHeight + 'px');
   }
 
   function updateActive() {
     activeStatus.hidden = !active;
     activeStatus.textContent = active ? 'Последний выбранный плеер: ' + active.heading.textContent : '';
-    slot.hidden = !(active && view === 'tracker' && typeof isGM === 'function' && isGM());
-    document.body.classList.toggle('music-in-battle', !slot.hidden);
-    positionBattleFrame();
+    slot.hidden = !(active && isGM());
+    document.body.classList.toggle('music-player-pinned', !slot.hidden);
+    positionPinnedFrame();
   }
 
   function detect() {
     if (view !== 'music') return;
     const frame = document.activeElement;
     if (frame?.tagName !== 'IFRAME' || !cards.contains(frame)) return;
-    const entry = entries.get(frame.parentElement.dataset.id);
+    const entry = entries.get(frame.closest('.music-card')?.dataset.id);
     if (!entry || entry === active) return;
     const previous = active;
     active = entry;
@@ -210,8 +211,14 @@ const musicLibrary = (() => {
       }));
     });
 
-    card.append(heading, tools);
-    const entry = { card, heading, tools, drag, up, down, rename, remove, url: data.url };
+    const player = document.createElement('div');
+    player.className = 'music-card-player';
+    const pinnedNote = document.createElement('p');
+    pinnedNote.className = 'note music-card-pinned-note';
+    pinnedNote.textContent = 'Плеер в верхнем меню';
+    player.append(pinnedNote);
+    card.append(heading, tools, player);
+    const entry = { card, heading, tools, player, drag, up, down, rename, remove, url: data.url };
     makeFrame(entry);
     return entry;
   }
@@ -338,8 +345,8 @@ const musicLibrary = (() => {
 
   window.addEventListener('blur', () => setTimeout(detect, 50));
   setInterval(detect, 150);
-  window.addEventListener('resize', positionBattleFrame);
-  new ResizeObserver(positionBattleFrame).observe(nav);
+  window.addEventListener('resize', positionPinnedFrame);
+  new ResizeObserver(positionPinnedFrame).observe(nav);
 
   return { route, reset };
 })();
