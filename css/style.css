@@ -405,15 +405,14 @@ body.guest #v-music{display:none}
 .music-form textarea:focus-visible{outline:2px solid var(--brass);outline-offset:1px}
 .music-form-actions{display:flex;justify-content:flex-start;margin-top:16px}
 .music-form-actions button{min-height:42px}
-#musicCards{display:grid;grid-template-columns:repeat(auto-fit, minmax(225px, 1fr));gap:14px;align-items:start;margin-top:16px}
-.music-card{display:grid;justify-items:center;gap:10px;min-width:0;padding:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
-.music-card.active{border-color:var(--brass)}
-.music-card h2{margin:0;text-align:center;overflow-wrap:anywhere}
+#musicCards{display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:flex-start;gap:24px;margin-top:16px}
+.music-card{display:grid;flex:0 0 199px;grid-template-columns:minmax(0,1fr);gap:10px}
+.music-card h2{margin:0;overflow-wrap:anywhere}
+.music-card.active h2{color:var(--brass)}
 .music-card-tools[hidden]{display:none}
-.music-card-tools{justify-content:center}
 .music-drag{cursor:grab;padding:0 6px;font-size:21px;line-height:1.2;color:var(--brass);user-select:none}
 .music-dragging iframe{pointer-events:none}
-.music-drop-target{outline:2px dashed var(--brass);outline-offset:-4px}
+.music-drop-target{outline:2px dashed var(--brass);outline-offset:4px}
 .music-frame{display:block;border:0;width:199px;height:350px}
 #battleMusicSlot:not([hidden]){flex:0 0 300px;height:60px}
 body.music-in-battle #v-music:not(.on) .music-card.active .music-frame{visibility:visible;position:fixed;left:var(--music-battle-x);top:var(--music-battle-y);width:300px;height:60px;z-index:2001}
