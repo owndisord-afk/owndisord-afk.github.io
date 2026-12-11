@@ -1,20 +1,21 @@
 const CACHE_PREFIX = 'dnd-campaign-static:' + self.registration.scope + ':';
-const CACHE_NAME = CACHE_PREFIX + 'v20';
+const CACHE_NAME = CACHE_PREFIX + 'v21';
 const appUrl = path => new URL(path, self.registration.scope).href;
 const home = appUrl('./');
 const index = appUrl('index.html');
 const appFiles = [
   'index.html', 'map.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
-  'css/style.css?v=20', 'css/map.css',
+  'css/style.css?v=20', 'css/map.css?v=21',
   'vendor/firebase/10.12.2/firebase-app-compat.js',
   'vendor/firebase/10.12.2/firebase-auth-compat.js',
   'vendor/firebase/10.12.2/firebase-firestore-compat.js',
   'js/articles.js', 'js/battle.js?v=14', 'js/calendar.js', 'js/combat-sync.js?v=10',
-  'js/data.js?v=10', 'js/login.js', 'js/lore.js', 'js/map-view.js', 'js/map.js', 'js/mindmap.js',
+  'js/data.js?v=10', 'js/login.js', 'js/lore.js', 'js/map-view.js', 'js/map.js?v=21', 'js/mindmap.js',
   'js/music.js?v=20', 'js/navigation.js?v=15', 'js/player-queue.js', 'js/pwa.js', 'js/settings.js?v=14',
   'js/sheets.js?v=12', 'js/startup.js?v=10', 'js/statistics.js?v=11', 'js/tokens.js'
 ].map(appUrl);
-const cachedUrls = new Set([home, ...appFiles, appUrl('Daltash-preview.webp'), appUrl('Daltash.jpg')]);
+const mapImages = ['Daltash-preview.webp', 'Daltash.jpg', 'Saltash-preview.webp', 'Saltash.jpg'].map(appUrl);
+const cachedUrls = new Set([home, ...appFiles, ...mapImages]);
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
