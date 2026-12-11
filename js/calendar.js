@@ -102,14 +102,22 @@ function calSaveNote(){
     calRenderNote();
   });
 }
-function calInit(){
-  if(CAL_STATE.loaded){calRender();return;}
+function calInit(destination){
+  if(CAL_STATE.loaded){
+    if(destination!=null) calSelected(destination);
+    else calRender();
+    if(destination!=null) $('calNote').scrollIntoView({block:'center'});
+    return;
+  }
   CAL_STATE.loaded=true;
   CAL_STATE.year=987; CAL_STATE.impMonth=6; CAL_STATE.ketMonth=5;
   var defaultAbs=calImperialYear(987).find(function(d){return d.month===6&&d.day===21;}).abs;
   CAL_STATE.selectedAbs=defaultAbs; CAL_STATE.currentAbs=defaultAbs;
   calBind();
-  calRender();
+  if(destination!=null){
+    calSelected(destination);
+    $('calNote').scrollIntoView({block:'center'});
+  }else calRender();
   if(!fdb){$('calCurrentBanner').textContent='Нет подключения к Firebase';return;}
   var session=contentSession, initial=true;
   CAL_STATE.unsub=fdb.collection('calendar').doc('state').onSnapshot(function(doc){
@@ -120,10 +128,11 @@ function calInit(){
     calRefreshYearSetting();
     var hasSavedDay=Number.isSafeInteger(d.currentAbs) && d.currentAbs>=0;
     if(hasSavedDay) CAL_STATE.currentAbs=d.currentAbs;
-    var followCurrent=initial && CAL_STATE.currentAbs!==defaultAbs && CAL_STATE.selectedAbs===defaultAbs &&
+    var followCurrent=initial && destination==null && CAL_STATE.currentAbs!==defaultAbs && CAL_STATE.selectedAbs===defaultAbs &&
       CAL_STATE.year===987 && CAL_STATE.impMonth===6 && CAL_STATE.ketMonth===5 && !calNoteDrafts.has(calDateKey(defaultAbs));
     if(hasSavedDay || !doc.metadata || !doc.metadata.fromCache) initial=false;
     if(followCurrent) calSelected(CAL_STATE.currentAbs);
+    else if(destination!=null && CAL_STATE.selectedAbs===destination) calSelected(destination);
     else calRender();
   },function(e){
     if(session!==contentSession) return;

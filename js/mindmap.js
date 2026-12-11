@@ -7,8 +7,33 @@ function mindStatus(t){
   var el=$('mindStatus'), draft=mindDrafts.get(mindState.current);
   if(el) el.textContent=draft ? draft.status : (t||'');
 }
-function mindInit(){
-  if(mindState.loaded){if(mindState.current)mindRender();mindModeUI();return;}
+var mindDestination=null;
+function mindFollowDestination(){
+  if(!mindDestination || !$('v-mindmap').classList.contains('on')) return false;
+  var destination=mindDestination;
+  mindDestination=null;
+  if(!mindState.list.some(function(canvas){return canvas.id===destination.id;})) return false;
+  if(mindState.current!==destination.id) mindOpen(destination.id);
+  var node=mindState.nodes.find(function(item){return String(item.id)===destination.node;});
+  if(!node) return true;
+  var stage=$('mindStage');
+  mindState.search=''; $('mindSearch').value='';
+  mindState.selected=node.id; mindState.selectedEdge=null;
+  mindState.pan={
+    x:stage.clientWidth/2-((node.x||0)+(node.width||250)/2)*mindState.zoom,
+    y:stage.clientHeight/2-((node.y||0)+(node.height||80)/2)*mindState.zoom
+  };
+  mindRender();
+  return true;
+}
+function mindInit(id,node){
+  mindDestination=id ? {id:id,node:node} : null;
+  if(mindState.loaded){
+    if(mindState.list.length) mindFollowDestination();
+    if(mindState.current) mindRender();
+    mindModeUI();
+    return;
+  }
   if(!mindState.bound){mindBind();mindState.bound=true;}
   mindModeUI();
   if(!fdb){mindStatus('Нет подключения к Firebase');return;}
@@ -24,6 +49,7 @@ function mindInit(){
       return tb-ta;
     });
     mindListRender();
+    if(mindFollowDestination()) return;
     var current=mindState.list.find(function(x){return x.id===mindState.current;});
     if(!current && mindState.list.length){mindOpen(mindState.list[0].id);return;}
     if(!current){

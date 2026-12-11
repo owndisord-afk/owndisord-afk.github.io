@@ -54,17 +54,24 @@ function articleSafe(html){
   });
   return template.innerHTML;
 }
-function loadArticles(){
+function loadArticles(id){
   if(typeof authReady==='undefined' || !authReady){
     $('articleList').innerHTML='<p class="note">Загрузка…</p>';
     return;
   }
   if(!fdb){$('articleList').innerHTML='<p class="note">Нет подключения к базе.</p>';return;}
   var loadId = ++articleLoadId;
-  fdb.collection('articles').orderBy('updatedAt','desc').get().then(function(sn){
+  fdb.collection('articles').get().then(function(sn){
     if(loadId!==articleLoadId) return;
-    articlesCache=docs(sn); renderArticleList();
-    if(!articleCurrent && !articleEditing && articlesCache.length) openArticle(articlesCache[0].id);
+    articlesCache=docs(sn).sort(function(a,b){
+      return (b.updatedAt?.toMillis?.() || 0) - (a.updatedAt?.toMillis?.() || 0) || b.id.localeCompare(a.id);
+    });
+    renderArticleList();
+    if(id && !$('v-articles').classList.contains('on')) return;
+    if(id && id!==articleCurrent){
+      if(articlesCache.some(function(a){return a.id===id;})) openArticle(id);
+      else $('articleList').prepend(Object.assign(document.createElement('p'), {className:'note', textContent:'Статья не найдена.'}));
+    }else if(!articleCurrent && !articleEditing && articlesCache.length) openArticle(articlesCache[0].id);
   }).catch(function(e){
     if(loadId===articleLoadId) $('articleList').innerHTML='<p class="note">Не удалось загрузить статьи: '+esc(e.message)+'</p>';
   });

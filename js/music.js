@@ -217,13 +217,25 @@ const musicLibrary = (() => {
     return entry;
   }
 
-  function render(snapshot) {
+  let destination;
+  function playlists(snapshot) {
     const data = new Map(snapshot.docs.map(doc => [doc.id, doc.data()]));
     const savedOrder = data.get('library')?.order;
-    order = [...new Set(Array.isArray(savedOrder) ? savedOrder : [])].filter(id => {
+    return [...new Set(Array.isArray(savedOrder) ? savedOrder : [])].flatMap(id => {
       const playlist = data.get(id);
-      return id !== 'library' && typeof playlist?.title === 'string' && validUrl(playlist.url);
+      return id !== 'library' && typeof playlist?.title === 'string' && validUrl(playlist.url) ? [[id, playlist]] : [];
     });
+  }
+
+  function showDestination() {
+    if (view !== 'music' || !destination) return;
+    entries.get(destination)?.card.scrollIntoView({ block: 'center' });
+    destination = null;
+  }
+
+  function render(snapshot) {
+    const data = new Map(playlists(snapshot));
+    order = Array.from(data.keys());
 
     const visible = new Set(order);
     for (const [id, entry] of entries) {
@@ -262,10 +274,13 @@ const musicLibrary = (() => {
     ready = true;
     updateActive();
     updateControls();
+    showDestination();
   }
 
-  function route(nextView) {
+  function route(nextView, id) {
     view = nextView;
+    destination = id;
+    if (ready) showDestination();
     updateActive();
     if (view !== 'music' || unsubscribe || !fdb || !isGM()) return;
     const currentSession = session;
@@ -342,5 +357,5 @@ const musicLibrary = (() => {
   window.addEventListener('resize', positionPinnedFrame);
   new ResizeObserver(positionPinnedFrame).observe(nav);
 
-  return { route, reset };
+  return { route, reset, playlists };
 })();

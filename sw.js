@@ -1,18 +1,18 @@
 const CACHE_PREFIX = 'dnd-campaign-static:' + self.registration.scope + ':';
-const CACHE_NAME = CACHE_PREFIX + 'v24';
+const CACHE_NAME = CACHE_PREFIX + 'v25';
 const appUrl = path => new URL(path, self.registration.scope).href;
 const home = appUrl('./');
 const index = appUrl('index.html');
 const appFiles = [
   'index.html', 'map.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
-  'css/style.css?v=24', 'css/map.css?v=21',
+  'css/style.css?v=25', 'css/map.css?v=25',
   'vendor/firebase/10.12.2/firebase-app-compat.js',
   'vendor/firebase/10.12.2/firebase-auth-compat.js',
   'vendor/firebase/10.12.2/firebase-firestore-compat.js',
-  'js/articles.js', 'js/battle.js?v=24', 'js/calendar.js', 'js/combat-sync.js?v=10',
-  'js/data.js?v=24', 'js/login.js', 'js/lore.js', 'js/map-view.js', 'js/map.js?v=22', 'js/mindmap.js',
-  'js/music.js?v=20', 'js/navigation.js?v=15', 'js/player-queue.js', 'js/pwa.js', 'js/settings.js?v=24',
-  'js/sheets.js?v=24', 'js/startup.js?v=10', 'js/statistics.js?v=11', 'js/tokens.js'
+  'js/articles.js?v=25', 'js/battle.js?v=24', 'js/calendar.js?v=25', 'js/combat-sync.js?v=10',
+  'js/data.js?v=24', 'js/login.js', 'js/lore.js', 'js/map-view.js?v=25', 'js/map-data.js?v=25', 'js/map.js?v=25', 'js/mindmap.js?v=25',
+  'js/music.js?v=25', 'js/navigation.js?v=25', 'js/player-queue.js', 'js/pwa.js', 'js/settings.js?v=24',
+  'js/sheets.js?v=24', 'js/search.js?v=25', 'js/startup.js?v=25', 'js/statistics.js?v=11', 'js/tokens.js'
 ].map(appUrl);
 const mapImages = ['Daltash-preview.webp?v=22', 'Daltash.jpg?v=22', 'Saltash-preview.webp', 'Saltash.jpg'].map(appUrl);
 const cachedUrls = new Set([home, ...appFiles, ...mapImages]);

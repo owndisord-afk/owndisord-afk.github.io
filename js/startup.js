@@ -16,6 +16,7 @@ try{
       $('pcRoot').replaceChildren();
     }
     user = u; authReady = true; fbErr = '';
+    campaignSearch.syncRole();
     sheetErrors = {};
     unsubs.forEach(function(f){ f(); }); unsubs = []; if(CAL_STATE.unsub){CAL_STATE.unsub();CAL_STATE.unsub=null;CAL_STATE.loaded=false;}
     NPCS = null; PCS = null; COMBAT = null;

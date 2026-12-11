@@ -14,3 +14,5 @@ h2{margin:32px 0 8px;font-weight:normal;font-size:30px;text-align:center;color:h
 .city-map img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid #b39a70}
 .city-map figcaption{margin-top:8px;text-align:center}
 .city-map a{color:inherit}
+
+#root :target { outline:3px solid #8c5819; outline-offset:4px; }

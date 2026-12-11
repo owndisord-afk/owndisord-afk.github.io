@@ -1,5 +1,6 @@
 function resetContentSession(){
   contentSession++;
+  campaignSearch.reset();
   musicLibrary.reset();
   if(typeof resetFightHistory==='function') resetFightHistory();
   loreDrafts.forEach(function(d){clearTimeout(d.timer);});
@@ -14,7 +15,7 @@ function resetContentSession(){
   $('articleTitleInput').value=''; $('articleEditor').innerHTML=''; $('articleMeta').textContent='';
   ['articleEdit','articleSave','articleCancel','articleDelete'].forEach(function(id){$(id).hidden=true;});
   mindDrafts.forEach(function(d){clearTimeout(d.timer);});
-  mindDrafts.clear();
+  mindDrafts.clear(); mindDestination=null;
   if(mindState.unsub) mindState.unsub();
   Object.assign(mindState,{unsub:null,loaded:false,list:[],current:null,nodes:[],edges:[],drag:null,editMode:false,
     selected:null,selectedEdge:null,connectMode:false,connectFrom:null,search:'',modalNode:null});
@@ -28,8 +29,11 @@ function resetContentSession(){
 var mobileNavigation=window.matchMedia('(max-width: 760px), (hover: none) and (pointer: coarse)');
 function route(){
   var h = (location.hash || '#tracker').slice(1), v, want, msg = '';
+  var parts = h.split('/').map(function(part){
+    try { return decodeURIComponent(part); } catch (_) { return part; }
+  });
   if(h==='tracker') v = 'tracker'; else if(h==='lore') v = 'lore'; else if(/^wiki-(ket|imp)$/.test(h)) v = 'wiki';
-  else if(h.indexOf('npc')===0) v = 'npc'; else if(h.indexOf('pcs')===0) v = 'pcs'; else if(h==='cities') v = 'cities'; else if(h==='articles') v = 'articles'; else if(h==='mindmap') v = 'mindmap'; else if(h==='calendar') v = 'calendar'; else if(h==='music') v = 'music'; else if(h==='settings' || h.indexOf('settings/')===0) v = 'settings'; else if(h==='tokens') v = 'tokens'; else v = 'tracker';
+  else if(h.indexOf('npc')===0) v = 'npc'; else if(h.indexOf('pcs')===0) v = 'pcs'; else if(['cities','articles','mindmap','calendar','music'].includes(parts[0])) v = parts[0]; else if(h==='settings' || h.indexOf('settings/')===0) v = 'settings'; else if(h==='tokens') v = 'tokens'; else v = 'tracker';
   if(h==='statistics' || /^statistics\/[a-zA-Z0-9_-]+$/.test(h)) v='statistics';
   if(v==='mindmap' && mobileNavigation.matches) v='lore';
   want = v;
@@ -45,21 +49,21 @@ function route(){
   Array.prototype.forEach.call(document.querySelectorAll('nav.top a'), function(a){ a.classList.toggle('on', a.dataset.n===nk); });
   if(v==='wiki') openWiki(h.slice(5));
   if(v==='npc' || v==='pcs'){
-    if(typeof renderNpc==='function') renderNpc(h.split('/'));
+    if(typeof renderNpc==='function') renderNpc(parts);
   }else if(typeof clearActiveSheet==='function'){
     clearActiveSheet();
   }
-  if(v==='cities') loadCities();
-  if(v==='articles') loadArticles();
-  if(v==='mindmap') mindInit();
-  if(v==='calendar') calInit();
+  window.scrollTo(0,0);
+  if(v==='cities') loadCities(parts[1]);
+  if(v==='articles') loadArticles(parts[1]);
+  if(v==='mindmap') mindInit(parts[1], parts[2]);
+  if(v==='calendar') calInit(/^\d{1,7}$/.test(parts[1]||'') ? Number(parts[1]) : null);
   if(v==='statistics') openFightHistory(h.split('/')[1]||'');
   if(v==='settings') renderSettings();
-  musicLibrary.route(v);
+  musicLibrary.route(v, parts[1]);
   if(v==='queue' && typeof renderQueue==='function') renderQueue();
   if(v==='login' && typeof renderLogin==='function') renderLogin(msg);
   if(typeof renderFightMini==='function') renderFightMini();
-  window.scrollTo(0,0);
 }
 var navToggle=$('navToggle'),navMenu=$('navMenu');
 // User-local menu ordering via drag and drop.
@@ -103,5 +107,5 @@ if(navToggle&&navMenu){
   });
 }
 window.addEventListener('hashchange', route);
-mobileNavigation.addEventListener('change',function(){if(location.hash==='#mindmap') route();});
+mobileNavigation.addEventListener('change',function(){if(location.hash.split('/')[0]==='#mindmap') route();});
 route();
