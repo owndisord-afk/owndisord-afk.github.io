@@ -383,7 +383,7 @@ nav.top .authbox .auth-email{min-width:0;overflow:hidden;text-overflow:ellipsis;
 /* Keep the live music frame mounted while showing it in the shared navigation. */
 #v-music:not(.on){display:block;position:absolute;top:0;left:-10000px;visibility:hidden}
 body.guest #v-music{display:none}
-.music-library{max-width:1200px;margin:0 auto;padding:24px 24px 36px}
+.music-library{padding:24px 24px 36px}
 .music-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px 20px;margin-bottom:20px}
 #musicEdit[aria-pressed="true"]{border-color:var(--brass);color:var(--brass)}
 #musicStatus:empty{display:none}
