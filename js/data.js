@@ -9,6 +9,13 @@ var FBCFG = {
 var STATS = [['тел','ТЕЛ'],['сил','СИЛ'],['лвк','ЛВК'],['инт','ИНТ'],['мдр','МДР'],['хар','ХАР']];
 var SKILLS = [['Акробатика','лвк'],['Анализ (Расследование)','инт'],['Атлетика','сил'],['Внимательность (Восприятие)','мдр'],['Выживание','мдр'],['Выступление','хар'],['Запугивание','хар'],['История','инт'],['Ловкость рук','лвк'],['Медицина','мдр'],['Обман','хар'],['Обращение с животными (Дрессировка)','мдр'],['Природа','инт'],['Проницательность','мдр'],['Религия','инт'],['Скрытность','лвк'],['Магия','инт'],['Убеждение','хар']];
 var LISTS = [['imm','Иммунитет'],['res','Сопротивление'],['vul','Уязвимость'],['lang','Языки']];
+var NPC_SPEED_TYPES = [['walk','Передвижение'],['swim','Плавание'],['climb','Лазание'],['fly','Полёт']];
+function npcSpeedLabels(n){
+  return NPC_SPEED_TYPES.flatMap(function([key,label]){
+    var feet = n.speed?.[key];
+    return typeof feet==='number' && Number.isFinite(feet) && feet>=0 ? [label+' '+feet+'\u00a0фт.'] : [];
+  });
+}
 var NPCS = null, PCS = null, COMBAT = null, user = null, authReady = false, ed = null, edId = null, npcParts = ['npc'], fdb = null, fauth = null, unsubs = [], fbErr = '', qSig = '';
 var KINDS = {npc:{h:'npc',col:'npcs',root:'npcRoot',title:'NPC'}, pcs:{h:'pcs',col:'pcs',root:'pcRoot',title:'Игровые персонажи'}}, cx = KINDS.npc, HK = 'npc';
 var sheetDrafts = new Map(), activeSheetDraft = null, sheetErrors = {};

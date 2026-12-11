@@ -34,7 +34,7 @@ var BASE = ['Ослеплён','Очарован','Оглох','Испуган',
 var NOTES = ['1 мин','10 мин','до конца сл. хода','до начала сл. хода'];
 var STATE_LIST = BASE.slice();
 var STATE_DESCRIPTIONS = {};
-var STAT_ORDER_DEFAULT=['header','hp','ministats','saves','skills','actions','legendary','spells','defenses'];
+var STAT_ORDER_DEFAULT=['header','hp','ministats','speed','saves','skills','actions','legendary','spells','defenses'];
 var STAT_COLLAPSED_DEFAULT=['actions','legendary','spells','defenses'];
 var STAT_ORDER=STAT_ORDER_DEFAULT.slice(), STAT_COLLAPSED=STAT_COLLAPSED_DEFAULT.slice();
 var PC_NAMES = []; // Игроки подгружаются из коллекции pcs в Firestore
@@ -162,6 +162,8 @@ function statHTML(c,N,previewNpc,layout){
   var mini='<div class="ministats"><div><span>КД</span><b>'+esc(N.ac||'—')+'</b></div><div><span>БМ</span><b>'+dashS(N.cr)+'</b></div><div><span>П. вним.</span><b>'+dashS(passiveOf(N))+'</b></div>';
   if(!N.mage&&spellInfo(N)) mini+='<div><span>СЛ закл.</span><b>'+dashS(N.dc)+'</b></div><div><span>Атака закл.</span><b>'+dashS(N.spellAtk)+'</b></div>';
   blocks.ministats=mini+'</div>';
+  var speeds = c.pc ? [] : npcSpeedLabels(N);
+  blocks.speed = speeds.length ? '<p class="stat-speed"><b>Скорость:</b> '+speeds.join(', ')+'</p>' : '';
   var sk=skillsLine(N), sv=(N.saves||[]).map(function(k){var st=STATS.filter(function(x){return x[0]===k;})[0];return (st?st[1]:k.toUpperCase())+' '+fm(saveBonus(N,k));});
   blocks.saves=sv.length?'<p style="margin:8px 0 0"><b>Спасброски:</b> '+sv.join(', ')+'</p>':'';
   blocks.skills=sk?'<p style="margin:8px 0 0"><b>Навыки:</b> '+sk+'</p>':'';

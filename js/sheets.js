@@ -89,7 +89,10 @@ function sheetHTML(n){
   var st = n.stats||{}, h = '', pb = numOf(n.cr)||0;
   h += '<div class="bar" style="justify-content:space-between"><h1>'+esc(n.name)+'</h1><div class="bar"><a class="btn" href="#'+HK+'">К списку</a>'+(canAccessPc(n.id)?'<a class="btn" href="#'+HK+'/'+n.id+'/edit">Редактировать</a>':'')+'</div></div>';
   if(n.tokenImage||n.image) h += '<img class="npc-sheet-image" src="'+escA(n.tokenImage||n.image)+'" alt="'+escA(n.name)+'">';
-  h += '<div class="bigstats"><div><span>БМ</span><b>'+dash(n.cr)+'</b></div><div><span>КД</span><b>'+dash(n.ac)+'</b></div><div><span>П. вним.</span><b>'+dash(passiveOf(n))+'</b></div><div><span>ХП</span><b>'+dash(n.hp)+'</b></div></div>';
+  var speeds = HK==='npc' ? npcSpeedLabels(n) : [];
+  h += '<div class="bigstats'+(speeds.length?' has-speed':'')+'"><div><span>БМ</span><b>'+dash(n.cr)+'</b></div><div><span>КД</span><b>'+dash(n.ac)+'</b></div><div><span>П. вним.</span><b>'+dash(passiveOf(n))+'</b></div><div><span>ХП</span><b>'+dash(n.hp)+'</b></div>';
+  if(speeds.length) h += '<div class="sheet-speed"><span>Скорость</span><ul>'+speeds.map(function(speed){return '<li>'+speed+'</li>';}).join('')+'</ul></div>';
+  h += '</div>';
   h += '<table class="st sheet-stat-summary"><tr><td></td>'+STATS.map(function(s){ return '<td><b>'+s[1]+'</b></td>'; }).join('')+'</tr><tr><td>Знач.</td>'+STATS.map(function(s){ return '<td>'+dash(st[s[0]])+'</td>'; }).join('')+'</tr><tr><td>Мод.</td>'+STATS.map(function(s){ return '<td>'+fm(statModOf(n,s[0]))+'</td>'; }).join('')+'</tr></table>';
   var sv = (n.saves||[]).map(function(k){ var s = STATS.filter(function(x){ return x[0]===k; })[0]; return (s?s[1]:k.toUpperCase())+' '+fm(saveBonus(n,k)); });
   if(sv.length) h += '<p><b>Спасброски:</b> '+sv.join(', ')+'</p>';
@@ -116,6 +119,11 @@ function sheetHTML(n){
 }
 
 function F(path,label,val,cls){ return '<div class="fld"><label>'+label+'</label><input'+(cls?' class="'+cls+'"':'')+' data-p="'+path+'" value="'+escA(val==null?'':val)+'"></div>'; }
+function npcSpeedFields(n){
+  return '<fieldset class="sheet-speed-fields"><legend>Скорость (фт.)</legend><div class="sheet-speed-inputs">'+NPC_SPEED_TYPES.map(function([key,label]){
+    return '<label>'+label+'<input type="number" min="0" step="any" data-p="speed.'+key+'" data-num="1" value="'+escA(n.speed?.[key]??'')+'"></label>';
+  }).join('')+'</div></fieldset>';
+}
 function chip(path,v,label,on){ return '<button type="button" class="chip'+(on?' on':'')+'" data-tg="'+path+'" data-v="'+escA(v)+'">'+label+'</button>'; }
 function mspan(k,on){ var m = statModOf(ed,k); if(on && m!=null) m += (numOf(ed.cr)||0); return '<span data-mod="'+k+'">'+fm(m)+'</span>'; }
 function imageFileToData(file,maxDim,quality){
@@ -129,7 +137,8 @@ function imageFileToData(file,maxDim,quality){
 function formHTML(){
   var e = ed, h = '<div class="bar" style="justify-content:space-between"><h1>'+(edId?(HK==='pcs'?'Редактирование персонажа':'Редактирование NPC'):(HK==='pcs'?'Новый персонаж':'Новый NPC'))+'</h1><div class="bar"><button class="bigY" data-a="save">Сохранить</button><button data-a="cancel">Отмена</button>'+(edId&&isGM()?'<button class="small" data-a="del" style="color:var(--npc)">Удалить</button>':'')+'</div></div>';
   h += '<p class="note" data-sheet-status role="status" hidden></p><div class="npc-edit-layout"><div class="npc-edit-main">';
-  h += '<div class="blk"><b>'+(HK==='pcs'?'Изображение персонажа':'Изображение NPC')+'</b><div class="fld"><label>Загрузить PNG / JPEG</label><input type="file" accept="image/png,image/jpeg,image/webp" data-image-upload="npc"><p class="note">Изображение автоматически уменьшится для хранения. '+((e.image||e.tokenImage)?'<img class="npc-sheet-image" src="'+escA(e.tokenImage||e.image)+'" alt="">':'')+'</p><button type="button" class="small" data-a="clearImage">Удалить изображение</button></div></div>' + F('name','Имя',e.name)+(HK==='pcs'?F('initiativeName','Имя в инициативе',e.initiativeName||e.name):'')+'<div class="grid sheet-primary-fields">'+F('cr','БМ',e.cr,'big')+F('ac','КД',e.ac,'big')+F('passiveOverride','Пассивная внимательность',passiveOf(e),'big')+F('initiative','Инициатива (модификатор)',initiativeModOf(e),'big')+F('hp','max ХП',e.hp,'big')+'</div>';
+  h += '<div class="blk"><b>'+(HK==='pcs'?'Изображение персонажа':'Изображение NPC')+'</b><div class="fld"><label>Загрузить PNG / JPEG</label><input type="file" accept="image/png,image/jpeg,image/webp" data-image-upload="npc"><p class="note">Изображение автоматически уменьшится для хранения. '+((e.image||e.tokenImage)?'<img class="npc-sheet-image" src="'+escA(e.tokenImage||e.image)+'" alt="">':'')+'</p><button type="button" class="small" data-a="clearImage">Удалить изображение</button></div></div>' + F('name','Имя',e.name)+(HK==='pcs'?F('initiativeName','Имя в инициативе',e.initiativeName||e.name):'');
+  h += '<div class="grid sheet-primary-fields'+(HK==='npc'?' has-speed':'')+'">'+F('cr','БМ',e.cr,'big')+F('ac','КД',e.ac,'big')+F('passiveOverride','Пассивная внимательность',passiveOf(e),'big')+F('initiative','Инициатива (модификатор)',initiativeModOf(e),'big')+(HK==='npc'?npcSpeedFields(e):'')+F('hp','max ХП',e.hp,'big')+'</div>';
   h += '<div class="fld"><label><input type="checkbox" data-p="mage" data-re="1" style="width:auto"'+(e.mage?' checked':'')+'> Маг</label></div>';
   h += '<div class="fld"><label><input type="checkbox" data-p="showSpellInfo" style="width:auto"'+(e.showSpellInfo?' checked':'')+'> Показывать СЛ спасброска и модификатор атаки заклинанием в статблоке</label></div>';
   if(!e.mage){ h += F('dc','СЛ спасброска от заклинаний',e.dc)+F('spellAtk','Мод. атаки закл.',e.spellAtk); }
@@ -277,6 +286,8 @@ function bindSheet(R){
     else if(a==='save'){
       if(draft.imageJob) return;
       if(!ed.name.trim()){ alert('Впишите имя'); return; }
+      var invalidSpeed = R.querySelector('.sheet-speed-fields input:invalid');
+      if(invalidSpeed){ invalidSpeed.reportValidity(); return; }
       var data = JSON.parse(JSON.stringify(ed)); if(HK==='pcs') data.initiativeName=String(data.initiativeName||data.name||'').trim()||data.name; delete data.id;
       var kind = HK;
       var ref = edId ? fdb.collection(cx.col).doc(edId) : fdb.collection(cx.col).doc();
