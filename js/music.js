@@ -39,7 +39,7 @@ const musicLibrary = (() => {
     frame.allow = 'autoplay; encrypted-media';
     frame.src = entry.url;
     if (entry.frame) entry.frame.replaceWith(frame);
-    else entry.player.append(frame);
+    else entry.card.append(frame);
     entry.frame = frame;
   }
 
@@ -54,7 +54,7 @@ const musicLibrary = (() => {
   function updateActive() {
     activeStatus.hidden = !active;
     activeStatus.textContent = active ? 'Последний выбранный плеер: ' + active.heading.textContent : '';
-    slot.hidden = !(active && isGM());
+    slot.hidden = !(active && view !== 'music' && isGM());
     document.body.classList.toggle('music-player-pinned', !slot.hidden);
     positionPinnedFrame();
   }
@@ -211,14 +211,8 @@ const musicLibrary = (() => {
       }));
     });
 
-    const player = document.createElement('div');
-    player.className = 'music-card-player';
-    const pinnedNote = document.createElement('p');
-    pinnedNote.className = 'note music-card-pinned-note';
-    pinnedNote.textContent = 'Плеер в верхнем меню';
-    player.append(pinnedNote);
-    card.append(heading, tools, player);
-    const entry = { card, heading, tools, player, drag, up, down, rename, remove, url: data.url };
+    card.append(heading, tools);
+    const entry = { card, heading, tools, drag, up, down, rename, remove, url: data.url };
     makeFrame(entry);
     return entry;
   }

@@ -409,16 +409,13 @@ body.guest #v-music{display:none}
 .music-card{display:grid;flex:0 0 199px;grid-template-columns:minmax(0,1fr);gap:10px}
 .music-card h2{margin:0;overflow-wrap:anywhere}
 .music-card.active h2{color:var(--brass)}
-.music-card-player{min-height:350px}
-.music-card-pinned-note{display:none;margin:0}
-.music-player-pinned .music-card.active .music-card-pinned-note{display:block}
 .music-card-tools[hidden]{display:none}
 .music-drag{cursor:grab;padding:0 6px;font-size:21px;line-height:1.2;color:var(--brass);user-select:none}
 .music-dragging iframe{pointer-events:none}
 .music-drop-target{outline:2px dashed var(--brass);outline-offset:4px}
 .music-frame{display:block;border:0;width:199px;height:350px}
 #musicNavSlot:not([hidden]){flex:0 0 300px;height:60px}
-body.music-player-pinned .music-card.active .music-frame{
+body.music-player-pinned #v-music:not(.on) .music-card.active .music-frame{
   visibility:visible;position:fixed;left:var(--music-player-x);top:var(--music-player-y);
   width:300px;height:60px;z-index:2001;
 }
