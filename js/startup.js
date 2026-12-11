@@ -1,12 +1,20 @@
 try{
   firebase.initializeApp(FBCFG);
   fauth = firebase.auth(); fdb = firebase.firestore();
-  fdb.enablePersistence({synchronizeTabs:true}).catch(function(){});
   fauth.onAuthStateChanged(function(u){
+    // Keep GM data in memory and discard this Firestore instance on account changes.
+    if(user && user.uid!==u?.uid){
+      forgetCombatChange();
+      location.reload();
+      return;
+    }
+    if(!user && u && Object.hasOwn(PLAYER_PC_IDS,u.uid)){
+      fdb.enablePersistence({synchronizeTabs:true}).catch(function(){});
+    }
     if((user && user.uid)!==(u && u.uid)){
-      if(user) forgetCombatChange();
       resetContentSession();
       resetCombatSync();
+      resetEncounters();
       resetSettingsSession();
       S=load();
       if(!S.fightId) S.fightId=newFightId();
@@ -24,7 +32,13 @@ try{
     $('authBox').innerHTML = u ? '<span class="auth-email">'+esc(u.email||'')+'</span><button class="small" id="logoutBtn">Выйти</button>' : '';
     if(u && (isGM() || isPlayer())){
       var gm = isGM();
-      if(gm) listen(fdb.collection('npcs'), function(sn){ NPCS = docs(sn); refreshAll(); }, sheetLoadError('npc'));
+      if(gm){
+        listen(fdb.collection('npcs'),function(sn){NPCS=docs(sn); renderEncounterPicker(); refreshAll();},function(err){
+          sheetLoadError('npc')(err);
+          renderEncounterPicker();
+        });
+        listen(fdb.collection('encounterTemplates'),receiveEncounterTemplates,encounterLoadError);
+      }
       if(gm){
         listen(fdb.collection('pcs'), function(sn){ PCS = docs(sn); refreshAll(); }, sheetLoadError('pcs'));
       }else if(playerPcId()){
@@ -37,6 +51,10 @@ try{
         });
         listen(fdb.collection('combat').doc('npcLinks'),receiveCombatNpcLinks,function(err){
           combatNpcLinksError='Не удалось загрузить связи со статблоками НПС: '+err.message;
+          if(combatSnapshotCount) showSharedCombat();
+        });
+        listen(fdb.collection('combat').doc('gmState'),receiveCombatGmState,function(err){
+          combatGmStateError='Не удалось загрузить данные НПС и резерв: '+err.message;
           if(combatSnapshotCount) showSharedCombat();
         });
         listen(fdb.collection('playerTags'),mergeTags,null,{includeMetadataChanges:true});

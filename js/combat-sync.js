@@ -92,7 +92,7 @@ var pushT=null, combatSeen=false, combatBaseline='', combatPending=null, combatI
 var combatAcknowledgedTags=new Set();
 var combatHistoryWarning='';
 var combatPlayerStates=new Map(), playerCombatState=null, playerCombatRequests=[];
-var combatNpcLinks=null, combatNpcLinksError='';
+var combatNpcLinks=null, combatNpcLinksError='', combatGmState=null, combatGmStateError='';
 var combatRecoveryKey='dnd-initiative-v1-pending';
 function storedCombatChange(){
   try{
@@ -106,12 +106,17 @@ function rememberCombatChange(data,history){
 function forgetCombatChange(){
   try{sessionStorage.removeItem(combatRecoveryKey);}catch(e){}
 }
+function combatNpcState(c){
+  return structuredClone({hp:c.hp??'',tags:c.tags,used:c.used||{},encounter:c.encounter||null});
+}
 function combatData(){
   var active=S.creatures.filter(function(c){return c.active;});
   return upgradeCombatData({
     fightId:S.fightId,round:S.round,turn:S.turn||'',
     absentPcIds:S.creatures.filter(function(c){return c.pc&&!c.active;}).map(function(c){return c.pcId;}),
     npcLinks:Object.fromEntries(active.filter(function(c){return !c.pc&&Object.hasOwn(c,'npcId');}).map(function(c){return [c.id,c.npcId];})),
+    npcStates:Object.fromEntries(active.filter(function(c){return !c.pc;}).map(function(c){return [c.id,combatNpcState(c)];})),
+    reserve:encounterReserve,
     creatures:active.map(function(c){
       var total=initiativeTotal(c), bonus=dexModOf(c);
       return {id:c.id,name:c.name,pc:!!c.pc,init:total==null?'':total,initRoll:c.init===''||c.init==null?'':+c.init,
@@ -123,7 +128,7 @@ function combatData(){
 }
 function upgradeCombatData(data){
   if(data.stateVersion===2) return data;
-  return Object.assign({},data,{stateVersion:2,revision:newFightId()});
+  return Object.assign({npcLinks:{}},data,{stateVersion:2,revision:newFightId()});
 }
 function combatPublicData(data){
   var shared={
@@ -134,8 +139,10 @@ function combatPublicData(data){
         initRoll:sharedInitiativeRoll(row),initMod:Number(row.initMod)||0};
     })
   };
-  // Only the revision is public. The source NPC IDs are in the GM-only document.
-  if((data.npcLinksRevision && data.npcLinksRevision===data.revision) || (data.npcLinks && Object.keys(data.npcLinks).length)){
+  // Private data is paired with every new revision, including fights without NPCs.
+  if(data.npcDetailsRevision===data.revision || Object.hasOwn(data,'npcLinks')){
+    shared.npcDetailsRevision=data.revision;
+  }else if(data.npcLinksRevision===data.revision){
     shared.npcLinksRevision=data.revision;
   }
   return shared;
@@ -146,6 +153,7 @@ function combatVersion(data){
   var version=[shared.fightId,shared.round,shared.turn||'',shared.absentPcIds||[],shared.creatures];
   if(shared.stateVersion===2) version.push(shared.revision);
   if(shared.npcLinksRevision) version.push(shared.npcLinksRevision);
+  if(shared.npcDetailsRevision) version.push('details',shared.npcDetailsRevision);
   return JSON.stringify(version,function(key,value){
     if(!value || typeof value!=='object' || Array.isArray(value)) return value;
     return Object.fromEntries(Object.keys(value).sort().map(function(k){return [k,value[k]];}));
@@ -164,7 +172,9 @@ function restoreSharedCombat(data,localProposal){
   var stored=load();
   var local=stored.fightId===data.fightId?stored:(S.fightId===data.fightId?S:null);
   var byId=new Map(local?local.creatures.map(function(c){return [c.id,c];}):[]);
-  var links=localProposal?data.npcLinks:(matchingNpcLinks(data)?combatNpcLinks.links:null);
+  var privateData=localProposal?data:matchingGmCombat(data)?combatGmState:matchingNpcLinks(data)?combatNpcLinks:null;
+  var links=privateData?.npcLinks||privateData?.links;
+  encounterReserve=privateData?.reserve||[];
   var creatures=data.creatures.map(function(row){
     var old=byId.get(row.id), c=Object.assign({},old);
     var tags=row.pc?sharedPcTags(data,row,localProposal):((old&&old.tags)||[]);
@@ -173,8 +183,13 @@ function restoreSharedCombat(data,localProposal){
     if(c.pc) c.pcId=String(c.id).replace(/^pc-/,'');
     else{
       if(links && Object.hasOwn(links,row.id)) c.npcId=links[row.id];
-      if(!old) c.recovered=true;
-      readNpcLocalFields(c,data.fightId);
+      var npcState=privateData?.npcStates?.[row.id];
+      c.npcSynced=!!npcState;
+      if(npcState) Object.assign(c,npcState);
+      else {
+        if(!old) c.recovered=true;
+        readNpcLocalFields(c,data.fightId);
+      }
     }
     return c;
   });
@@ -214,6 +229,14 @@ function receiveCombatNpcLinks(doc){
   combatNpcLinksError='';
   if(combatSnapshotCount) showSharedCombat();
 }
+function matchingGmCombat(data){
+  return combatGmState && combatGmState.fightId===data.fightId && combatGmState.revision===data.revision;
+}
+function receiveCombatGmState(doc){
+  combatGmState=doc.exists?doc.data():null;
+  combatGmStateError='';
+  if(combatSnapshotCount) showSharedCombat();
+}
 function canEditSharedCombat(){
   if(combatSeen) return true;
   combatStatus('Загружаем очередь и состояния героев…');
@@ -240,7 +263,12 @@ function receiveSharedCombat(data){
 function showSharedCombat(){
   var data=combatLatest, version=combatVersion(data);
   if(combatPending || combatInFlight) return;
-  if(version && data.npcLinksRevision && data.npcLinksRevision===data.revision && !matchingNpcLinks(data)){
+  if(version && data.npcDetailsRevision===data.revision && data.npcDetailsRevision && !matchingGmCombat(data)){
+    combatSeen=false;
+    combatStatus(combatGmStateError || 'Загружаем данные НПС и резерв…');
+    return;
+  }
+  if(version && data.npcDetailsRevision!==data.revision && data.npcLinksRevision && data.npcLinksRevision===data.revision && !matchingNpcLinks(data)){
     combatSeen=false;
     combatStatus(combatNpcLinksError || 'Загружаем статблоки НПС…');
     return;
@@ -264,7 +292,7 @@ function showSharedCombat(){
 }
 function resetLocalCombat(){
   var names=S.npcs;
-  S=fresh(); S.npcs=names; syncPlayerCharacters();
+  S=fresh(); S.npcs=names; encounterReserve=[]; syncPlayerCharacters();
 }
 function showCombatRecovery(){
   var saved=storedCombatChange();
@@ -323,11 +351,10 @@ function flushCombat(){
       if(job.data && actual!==desired){
         var shared=combatPublicData(job.data);
         tx.set(ref,shared,{merge:true});
-        if(shared.npcLinksRevision){
-          tx.set(fdb.collection('combat').doc('npcLinks'),{
-            fightId:job.data.fightId,revision:job.data.revision,links:job.data.npcLinks
-          });
-        }
+        tx.set(fdb.collection('combat').doc('gmState'),{
+          fightId:job.data.fightId,revision:job.data.revision,links:job.data.npcLinks||{},
+          npcStates:job.data.npcStates||{},reserve:job.data.reserve||[]
+        });
         job.data.creatures.filter(function(row){
           return row.pc;
         }).forEach(function(row){
@@ -352,7 +379,12 @@ function flushCombat(){
   }).then(function(priorFightId){
     if(session!==contentSession) return;
     combatInFlight=null;
-    if(job.data) combatBaseline=combatVersion(job.data);
+    if(job.data){
+      combatBaseline=combatVersion(job.data);
+      if(S.fightId===job.data.fightId && job.data.npcStates){
+        S.creatures.forEach(function(c){if(Object.hasOwn(job.data.npcStates,c.id)) c.npcSynced=true;});
+      }
+    }
     var sent=new Set(job.refs.map(function(tag){return tag.id;}));
     sent.forEach(function(id){combatAcknowledgedTags.add(id);});
     combatTagDocs=combatTagDocs.filter(function(doc){return !sent.has(doc.id);});
@@ -402,8 +434,8 @@ function retryCombatSave(){
   if(combatPending){flushCombat();return;}
   var saved=storedCombatChange();
   if(!saved || !isGM()) return;
-  if(saved.base===combatBaseline){restoreSharedCombat(saved.data,true);render();}
   combatPending={data:saved.data,refs:[],manual:true,base:saved.base,history:saved.history||[]};
+  if(saved.base===combatBaseline){restoreSharedCombat(saved.data,true);render();}
   flushCombat();
 }
 function resetCombatSync(){
@@ -412,7 +444,8 @@ function resetCombatSync(){
   combatAcknowledgedTags.clear();
   combatHistoryWarning='';
   combatPlayerStates.clear(); playerCombatState=null; playerCombatRequests=[];
-  combatNpcLinks=null; combatNpcLinksError='';
+  combatNpcLinks=null; combatNpcLinksError=''; combatGmState=null; combatGmStateError='';
+  encounterReserve=[];
   combatStatus('');
 }
 $('retryCombat').onclick=retryCombatSave;

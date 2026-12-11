@@ -33,18 +33,18 @@ function route(){
     try { return decodeURIComponent(part); } catch (_) { return part; }
   });
   if(h==='tracker') v = 'tracker'; else if(h==='lore') v = 'lore'; else if(/^wiki-(ket|imp)$/.test(h)) v = 'wiki';
-  else if(h.indexOf('npc')===0) v = 'npc'; else if(h.indexOf('pcs')===0) v = 'pcs'; else if(['cities','articles','mindmap','calendar','music'].includes(parts[0])) v = parts[0]; else if(h==='settings' || h.indexOf('settings/')===0) v = 'settings'; else if(h==='tokens') v = 'tokens'; else v = 'tracker';
+  else if(h.indexOf('npc')===0) v = 'npc'; else if(h.indexOf('pcs')===0) v = 'pcs'; else if(['cities','articles','mindmap','calendar','music','encounters'].includes(parts[0])) v = parts[0]; else if(h==='settings' || h.indexOf('settings/')===0) v = 'settings'; else if(h==='tokens') v = 'tokens'; else v = 'tracker';
   if(h==='statistics' || /^statistics\/[a-zA-Z0-9_-]+$/.test(h)) v='statistics';
   if(v==='mindmap' && mobileNavigation.matches) v='lore';
   want = v;
   if(v!=='cities' && v!=='tokens'){
     if(typeof authReady==='undefined' || !authReady){ v = 'login'; msg = 'load'; }
     else if(!user){ v = 'login'; msg = 'login'; }
-    else if((v==='npc' || v==='settings' || v==='music') && !isGM()){ v = 'login'; msg = 'gm'; }
+    else if((v==='npc' || v==='settings' || v==='music' || v==='encounters') && !isGM()){ v = 'login'; msg = 'gm'; }
     else if(!isGM() && !isPlayer()){ v = 'login'; msg = 'access'; }
     else if(v==='tracker' && !isGM()) v = 'queue';
   }
-  ['lore','wiki','npc','pcs','cities','articles','mindmap','calendar','music','settings','tokens','tracker','queue','login','statistics'].forEach(function(id){ $('v-'+id).classList.toggle('on', id===v); });
+  ['lore','wiki','npc','pcs','cities','articles','mindmap','calendar','music','settings','tokens','tracker','queue','login','statistics','encounters'].forEach(function(id){ $('v-'+id).classList.toggle('on', id===v); });
   var nk = want==='wiki' ? 'lore' : want;
   Array.prototype.forEach.call(document.querySelectorAll('nav.top a'), function(a){ a.classList.toggle('on', a.dataset.n===nk); });
   if(v==='wiki') openWiki(h.slice(5));

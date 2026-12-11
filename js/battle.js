@@ -1,9 +1,10 @@
 var KEY = 'dnd-initiative-v1';
+var encounterReserve=[];
 var NPC_LOCAL_FIELDS=['hp','tags','a','s','l','lock'];
 function npcLocalPrefix(fightId){return KEY+'-npc:'+encodeURIComponent(fightId)+':';}
 function npcLocalKey(fightId,id,field){return npcLocalPrefix(fightId)+encodeURIComponent(id)+':'+field;}
 function readNpcLocalFields(creature,fightId){
-  if(!fightId || creature.pc) return;
+  if(!fightId || creature.pc || creature.npcSynced) return;
   NPC_LOCAL_FIELDS.forEach(function(field){
     try{
       var raw=localStorage.getItem(npcLocalKey(fightId,creature.id,field));
@@ -15,7 +16,7 @@ function readNpcLocalFields(creature,fightId){
   });
 }
 function saveNpcLocalField(creature,field){
-  if(creature.pc) return;
+  if(creature.pc || creature.npcSynced) return;
   var value=field==='hp'||field==='tags'?creature[field]:creature.used[field];
   try{localStorage.setItem(npcLocalKey(S.fightId,creature.id,field),JSON.stringify(value));}catch(e){}
 }
@@ -57,7 +58,11 @@ function load(){
     } } }catch(e){}
   return fresh();
 }
-function saveLocalCombat(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+function saveLocalCombat(){
+  try{
+    localStorage.setItem(KEY,JSON.stringify(S,function(key,value){return key==='encounter'?undefined:value;}));
+  }catch(e){}
+}
 function saveCombatChange(historyEvent){
   saveLocalCombat();
   pushCombat(historyEvent);
@@ -142,17 +147,24 @@ function syncPlayerCharacters(){
   });
 }
 function initiativeName(person){return String(person.initiativeName||person.name||'Без имени').trim()||'Без имени';}
+function npcMaxHp(c,N){
+  var base=numOf(N?.hp);
+  return c.encounter ? Math.max(c.encounter.hp,base??0) : base;
+}
 function extraHTML(c){
-  var N = isGM() ? npcOf(c) : null; if(!N) return '';
-  var mx = numOf(N.hp);
-  var cd = (N.abilities||[]).filter(function(a){ return a.rc && (a.rcv||[]).length; }).map(function(a){ return '<span class="tag has-note"><span class="tt">'+esc(a.name||'Способность')+'</span><span class="tn">перезарядка '+a.rcv.join(', ')+'</span></span>'; }).join('');
-  return '<div class="extra">КД <b>'+esc(N.ac||'—')+'</b><span>ХП <input type="number" data-hpid="'+c.id+'" data-act="hp" value="'+(c.hp==null?'':c.hp)+'"> / <b>'+(mx==null?'—':mx)+'</b></span><span>Урон <input type="number" data-act="dmg" placeholder="0"></span>'+cd+'</div>';
+  if(!isGM()) return '';
+  var N=npcOf(c); if(!N && !c.encounter) return '';
+  var mx=npcMaxHp(c,N);
+  var cd = (N?.abilities||[]).filter(function(a){ return a.rc && (a.rcv||[]).length; }).map(function(a){ return '<span class="tag has-note"><span class="tt">'+esc(a.name||'Способность')+'</span><span class="tn">перезарядка '+a.rcv.join(', ')+'</span></span>'; }).join('');
+  return '<div class="extra">КД <b>'+esc(N?.ac||'—')+'</b><span>ХП <input type="number" data-hpid="'+c.id+'" data-act="hp" value="'+(c.hp==null?'':c.hp)+'"> / <b>'+(mx==null?'—':mx)+'</b></span><span>Урон <input type="number" data-act="dmg" placeholder="0"></span>'+cd+'</div>';
 }
 function hpPct(cur,mx){ if(!mx || cur===''||cur==null||isNaN(cur)) return 0; return Math.max(0,Math.min(100,Math.round(cur/mx*100))); }
 function hpColor(p){ return p>50 ? 'var(--pc)' : p>25 ? 'var(--brass)' : 'var(--npc)'; }
 function spellInfo(N){ var parts=[]; if(N.showSpellInfo || N.mage){ if(N.dc!==''&&N.dc!=null) parts.push('<span>СЛ закл. <b>'+esc(N.dc)+'</b></span>'); if(N.spellAtk!==''&&N.spellAtk!=null) parts.push('<span>Мод. атаки закл. <b>'+esc(N.spellAtk)+'</b></span>'); } return parts.join(''); }
 function statHTML(c,N,previewNpc,layout){
-  var u=c.used||(c.used={}), mx=numOf(N.hp); if(!u.a)u.a={}; if(!u.s)u.s={}; if(!u.l)u.l={}; mx=numOf(N.hp), avatar=N.tokenImage||N.image||'', blocks={};
+  var u=c.used||(c.used={}), mx=npcMaxHp(c,N);
+  if(!u.a)u.a={}; if(!u.s)u.s={}; if(!u.l)u.l={};
+  var avatar=N.tokenImage||N.image||'', blocks={};
   var sourceName=(!c.pc && c.npcId && N.name) || c.name;
   var fightName=sourceName!==c.name?'<div class="stat-fight-name">'+esc(c.name)+'</div>':'';
   blocks.header=fightName+'<a class="stat-sheet-link" href="#'+(c.pc?'pcs':'npc')+'/'+N.id+'" target="_blank" rel="noopener" title="Открыть лист персонажа">'+(avatar?'<img class="npc-mini" src="'+escA(avatar)+'" alt="">':'')+'<span>'+esc(sourceName)+'</span></a>';
@@ -252,7 +264,7 @@ function render(){
       '<span class="name">'+esc(c.name)+'<small>'+(c.pc?'игрок':'НПС')+'</small> '+
         '<button class="del" data-act="del" title="'+(c.pc?'Убрать из боя (нет на игре)':'Удалить')+'" aria-label="Убрать">×</button></span>'+
       '<div class="init-wrap"><input class="init" type="number" data-act="init" value="'+esc(String(c.init))+'" placeholder="Бросок" aria-label="Бросок инициативы"><small class="init-total">'+(initiativeTotal(c)==null?'':(fm(dexModOf(c)==null?0:dexModOf(c))+' = '+initiativeTotal(c)))+'</small></div>'+
-      '<div class="tags">'+c.tags.map(function(t,i){ return tagHTML(t,i); }).join('')+'</div>'+extraHTML(c)+
+      '<div class="tags">'+c.tags.map(function(t,i){ return tagHTML(t,i); }).join('')+'</div>'+extraHTML(c)+(isGM() && c.encounter ? encounterNotes(c.encounter) : '')+
     '</li>';
   }).join('');
   $('list').innerHTML = html || '<li class="empty">Список пуст</li>';
@@ -266,6 +278,7 @@ function render(){
 
 
   renderStat();
+  if(typeof renderEncounterCombat==='function') renderEncounterCombat();
   if(typeof renderFightMini==='function') renderFightMini();
 }
 
@@ -274,8 +287,8 @@ function setHp(c,v,src,damage){
   c.hp = v; saveNpcLocalField(c,'hp');
   if(damage>0 || delta<0) saveCombatChange(newNpcHistoryEvent('damage',c,damage>0?damage:-delta));
   else if(delta>0) saveCombatChange(newNpcHistoryEvent('healing',c,delta));
-  else saveLocalCombat();
-  var Nn = npcOf(c), mxx = Nn ? numOf(Nn.hp) : null, pp = hpPct(v,mxx);
+  else saveCombatChange();
+  var pp=hpPct(v,npcMaxHp(c,npcOf(c)));
   Array.prototype.forEach.call(document.querySelectorAll('[data-hpbar="'+c.id+'"]'), function(b){ b.style.width = pp+'%'; b.style.background = hpColor(pp); });
   Array.prototype.forEach.call(document.querySelectorAll('[data-hpid="'+c.id+'"]'), function(x){ if(x!==src) x.value = v; });
 }
@@ -312,7 +325,7 @@ function onTrkKey(e){
   if(!c || !Number.isFinite(amount) || (act==='heal' && amount<=0) || !canEditSharedCombat()) return;
   readNpcLocalFields(c,S.fightId);
   if(c.hp==='' || c.hp==null) return;
-  var N=npcOf(c), mx=N?numOf(N.hp):null;
+  var mx=npcMaxHp(c,npcOf(c));
   if(act==='heal' && mx==null) return;
   var v=act==='heal'?Math.max(c.hp,Math.min(mx,c.hp+amount)):Math.max(0,c.hp-amount);
   if(act==='dmg' && mx!=null) v=Math.min(mx,v);
@@ -326,21 +339,21 @@ $('list').addEventListener('keydown', onTrkKey);
 $('stat').addEventListener('keydown', onTrkKey);
 function onSlot(e){
   if(!isGM()) return;
-  var box = e.target.closest('[data-id]'), c = box && find(box.dataset.id); if(!c) return;
+  var box = e.target.closest('[data-id]'), c = box && find(box.dataset.id); if(!c || !canEditSharedCombat()) return;
   readNpcLocalFields(c,S.fightId);
   var u = c.used || (c.used = {a:{},s:{}}), N = npcOf(c);
   var lb = e.target.closest('.lockbtn');
-  if(lb){ u.lock = u.lock || {}; u.lock[lb.dataset.lock] = !u.lock[lb.dataset.lock]; saveNpcLocalField(c,'lock'); saveLocalCombat(); renderStat(); return; }
+  if(lb){ u.lock = u.lock || {}; u.lock[lb.dataset.lock] = !u.lock[lb.dataset.lock]; saveNpcLocalField(c,'lock'); saveCombatChange(); renderStat(); return; }
   var la = e.target.closest('.la-act');
   if(la){
     var act = N && (N.lactions||[])[+la.dataset.la]; if(!act) return;
     u.l = u.l || {}; var usedL = u.l[0]||0, total = numOf(N.la)||0, cost = +act.cost||1;
-    if(total-usedL>=cost){ u.l[0] = usedL+cost; saveNpcLocalField(c,'l'); saveLocalCombat(); renderStat(); }
+    if(total-usedL>=cost){ u.l[0] = usedL+cost; saveNpcLocalField(c,'l'); saveCombatChange(); renderStat(); }
     return;
   }
   var sl = e.target.closest('.slot'); if(!sl) return;
   var m = (u[sl.dataset.su] = u[sl.dataset.su] || {}), i = sl.dataset.i, k = +sl.dataset.k, cur = m[i]||0;
-  m[i] = (cur===k+1) ? k : k+1; saveNpcLocalField(c,sl.dataset.su); saveLocalCombat(); renderStat();
+  m[i] = (cur===k+1) ? k : k+1; saveNpcLocalField(c,sl.dataset.su); saveCombatChange(); renderStat();
 }
 $('stat').addEventListener('click', onSlot);
 $('statAll').addEventListener('click', onSlot);
@@ -420,7 +433,10 @@ function reorderInitiativeDOM(){
   present.forEach(function(c){var row=list.querySelector('li[data-id="'+String(c.id).replace(/"/g,'\\"')+'"]');if(row){row.classList.toggle('tie',!!tied[c.id]);row.classList.toggle('current',S.turn===c.id);}});
 }
 $('startFight').onclick = function(){
-  if(!isGM() || !canEditSharedCombat()) return;
+  if(!isGM() || !canEditSharedCombat() || S.turn || encounterReserve.length) return;
+  startPreparedQueue();
+};
+function startPreparedQueue(){
   sortInitiative();
   var act = S.creatures.filter(function(c){return c.active;});
   if(!act.length){ alert('В очереди нет участников боя.'); return; }
@@ -428,7 +444,7 @@ $('startFight').onclick = function(){
   S.round = 1;
   startOfTurn(S.turn);
   renderCombatChange(newFightHistoryEvent('start'));
-};
+}
 $('next').onclick = function(){
   if(!isGM() || !canEditSharedCombat()) return;
   var act = S.creatures.filter(function(c){return c.active;});
@@ -453,7 +469,7 @@ $('newFight').onclick = function(){
   if(!isGM() || !canEditSharedCombat()) return;
   if(!confirm('Сбросить всё? Неписи, инициатива, состояния и раунд вернутся к начальному виду, все игроки вернутся в бой. Запомненные имена для подсказок сохранятся.')) return;
   var keepNames = S.npcs, historyEvent=newFightHistoryEvent('end');
-  S = fresh(); S.npcs = keepNames || {}; syncPlayerCharacters();
+  S = fresh(); S.npcs = keepNames || {}; encounterReserve=[]; syncPlayerCharacters();
   $('cond').value = ''; $('tagNote').value = ''; $('dur').value = 'inf';
   resetNpcAddForm();
   renderCombatChange(historyEvent);
@@ -504,7 +520,7 @@ $('addForm').onsubmit = function(e){
   }
   var idPrefix='n'+Date.now()+'-';
   for(var i=0;i<count;i++){
-    var creature={id:idPrefix+(S.seq++),name:count===1?name:name+' '+(next+i),pc:false,
+    var creature={id:idPrefix+(S.seq++),name:count===1?name:name+' '+(next+i),pc:false,npcSynced:true,
       npcId:npc?npc.id:'',init:'',active:true,tags:[]};
     if(npc){creature.hp=hp==null?'':hp;creature.used={a:{},s:{}};}
     S.creatures.push(creature);

@@ -34,6 +34,20 @@ service cloud.firestore {
       allow read, write: if isGM();
     }
 
+    match /encounterTemplates/{id} {
+      allow read, delete: if isGM();
+      allow create, update: if isGM()
+        && request.resource.data.keys().hasOnly(['name', 'description', 'groups'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 2000
+        && request.resource.data.groups is list
+        && request.resource.data.groups.size() > 0
+        && request.resource.data.groups.size() <= 100;
+    }
+
     match /pcs/{id} {
       allow get: if isGM() || ownsPc(id);
       allow list, create, delete: if isGM();
@@ -100,7 +114,8 @@ service cloud.firestore {
         && round is int && round >= 1
         && data.get('turn', null) is string
         && data.get('absentPcIds', null) is list
-        && data.get('creatures', null) is list;
+        && data.get('creatures', null) is list
+        && !data.keys().hasAny(['reserve', 'npcStates']);
     }
 
     match /combat/state {
@@ -127,6 +142,18 @@ service cloud.firestore {
         && request.resource.data.get('fightId', '') is string
         && request.resource.data.get('revision', '') is string
         && request.resource.data.get('links', null) is map;
+    }
+
+    match /combat/gmState {
+      allow get: if isGM();
+      allow create, update: if isGM()
+        && request.resource.data.keys().hasOnly(['fightId', 'revision', 'links', 'npcStates', 'reserve'])
+        && request.resource.data.fightId is string
+        && request.resource.data.revision is string
+        && request.resource.data.links is map
+        && request.resource.data.npcStates is map
+        && request.resource.data.reserve is list
+        && request.resource.data.reserve.size() <= 100;
     }
 
     match /combatPlayerStates/{pcId} {
