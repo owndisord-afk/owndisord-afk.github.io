@@ -55,7 +55,7 @@ const DATA=`Салташ
 const SIZE={1:29,2:25,3:21,4:18,5:15}, HUES=[38,0,215,280,150];
 const CITY_MAPS={
   'Салташ':{file:'Saltash', width:1280, height:1627, alt:'Карта Салташа'},
-  'Далташ':{file:'Daltash', width:1280, height:1584, alt:'Карта Далташа'}
+  'Далташ':{file:'Daltash', width:1280, height:1584, alt:'Карта Далташа', cacheQuery:'?v=22'}
 };
 const cities=[];
 for(const line of DATA.split('\n')){
@@ -73,10 +73,10 @@ cities.forEach((c,ci)=>{
   const h=document.createElement('h2');h.textContent=c.name;h.style.setProperty('--h',HUES[ci]);root.appendChild(h);
   const cityMap=CITY_MAPS[c.name];
   if(cityMap){
-    const {file,width,height,alt}=cityMap;
+    const {file,width,height,alt,cacheQuery=''}=cityMap;
     const map=document.createElement('figure');
     map.className='city-map';
-    map.innerHTML='<img src="./'+file+'-preview.webp" width="'+width+'" height="'+height+'" alt="'+alt+'"><figcaption><a href="./'+file+'.jpg" target="_blank" rel="noopener">Открыть карту в полном размере</a></figcaption>';
+    map.innerHTML='<img src="./'+file+'-preview.webp'+cacheQuery+'" width="'+width+'" height="'+height+'" alt="'+alt+'"><figcaption><a href="./'+file+'.jpg'+cacheQuery+'" target="_blank" rel="noopener">Открыть карту в полном размере</a></figcaption>';
     root.appendChild(map);
   }
   const wrap=document.createElement('div');wrap.className='wrap';wrap.style.setProperty('--h',HUES[ci]);
