@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'dnd-campaign-static:' + self.registration.scope + ':';
-const CACHE_NAME = CACHE_PREFIX + 'v28';
+const CACHE_NAME = CACHE_PREFIX + 'v29';
 const appUrl = path => new URL(path, self.registration.scope).href;
 const home = appUrl('./');
 const index = appUrl('index.html');
@@ -11,7 +11,7 @@ const appFiles = [
   'vendor/firebase/10.12.2/firebase-firestore-compat.js',
   'js/articles.js?v=25', 'js/battle.js?v=28', 'js/calendar.js?v=25', 'js/combat-sync.js?v=28',
   'js/data.js?v=24', 'js/encounters.js?v=28', 'js/login.js', 'js/lore.js', 'js/map-view.js?v=25', 'js/map-data.js?v=25', 'js/map.js?v=25', 'js/mindmap.js?v=25',
-  'js/music.js?v=25', 'js/navigation.js?v=26', 'js/player-queue.js', 'js/pwa.js', 'js/settings.js?v=24',
+  'js/music.js?v=25', 'js/navigation.js?v=29', 'js/player-queue.js', 'js/pwa.js', 'js/settings.js?v=24',
   'js/sheets.js?v=24', 'js/search.js?v=25', 'js/startup.js?v=26', 'js/statistics.js?v=11', 'js/tokens.js'
 ].map(appUrl);
 const mapImages = ['Daltash-preview.webp?v=22', 'Daltash.jpg?v=22', 'Saltash-preview.webp', 'Saltash.jpg'].map(appUrl);
