@@ -107,12 +107,12 @@ function forgetCombatChange(){
   try{sessionStorage.removeItem(combatRecoveryKey);}catch(e){}
 }
 function combatNpcState(c){
-  return structuredClone({hp:c.hp??'',tags:c.tags,used:c.used||{},encounter:c.encounter||null});
+  return structuredClone({hp:c.hp??'',tags:c.tags,used:c.used||{},encounter:c.encounter?{hp:c.encounter.hp}:null});
 }
 function combatData(){
   var active=S.creatures.filter(function(c){return c.active;});
   return upgradeCombatData({
-    fightId:S.fightId,round:S.round,turn:S.turn||'',
+    fightId:S.fightId,round:S.round,turn:S.turn||'',encounterPrepared:!!S.encounterPrepared,
     absentPcIds:S.creatures.filter(function(c){return c.pc&&!c.active;}).map(function(c){return c.pcId;}),
     npcLinks:Object.fromEntries(active.filter(function(c){return !c.pc&&Object.hasOwn(c,'npcId');}).map(function(c){return [c.id,c.npcId];})),
     npcStates:Object.fromEntries(active.filter(function(c){return !c.pc;}).map(function(c){return [c.id,combatNpcState(c)];})),
@@ -133,7 +133,7 @@ function upgradeCombatData(data){
 function combatPublicData(data){
   var shared={
     fightId:data.fightId,round:data.round,turn:data.turn||'',absentPcIds:data.absentPcIds||[],
-    stateVersion:2,revision:data.revision,
+    stateVersion:2,revision:data.revision,encounterPrepared:data.encounterPrepared===true,
     creatures:data.creatures.map(function(row){
       return {id:row.id,name:row.name,pc:!!row.pc,init:row.init==null?'':row.init,
         initRoll:sharedInitiativeRoll(row),initMod:Number(row.initMod)||0};
@@ -152,6 +152,7 @@ function combatVersion(data){
   var shared=data.stateVersion===2?combatPublicData(data):data;
   var version=[shared.fightId,shared.round,shared.turn||'',shared.absentPcIds||[],shared.creatures];
   if(shared.stateVersion===2) version.push(shared.revision);
+  if(shared.encounterPrepared) version.push('prepared');
   if(shared.npcLinksRevision) version.push(shared.npcLinksRevision);
   if(shared.npcDetailsRevision) version.push('details',shared.npcDetailsRevision);
   return JSON.stringify(version,function(key,value){
@@ -185,7 +186,9 @@ function restoreSharedCombat(data,localProposal){
       if(links && Object.hasOwn(links,row.id)) c.npcId=links[row.id];
       var npcState=privateData?.npcStates?.[row.id];
       c.npcSynced=!!npcState;
-      if(npcState) Object.assign(c,npcState);
+      if(npcState){
+        Object.assign(c,npcState,{encounter:npcState.encounter?{hp:npcState.encounter.hp}:null});
+      }
       else {
         if(!old) c.recovered=true;
         readNpcLocalFields(c,data.fightId);
@@ -201,7 +204,7 @@ function restoreSharedCombat(data,localProposal){
     creatures.push(Object.assign({name:'Без имени'},byId.get(id),{id:id,pcId:pcId,pc:true,active:false,init:'',tags:[]}));
   });
   S=Object.assign(fresh(),{fightId:data.fightId,round:data.round||1,turn:data.turn||null,creatures:creatures,
-    seq:local?local.seq||0:0,npcs:stored.npcs||{}});
+    seq:local?local.seq||0:0,npcs:stored.npcs||{},encounterPrepared:data.encounterPrepared===true});
   syncPlayerCharacters();
   linkRecoveredNpcs();
 }
@@ -308,7 +311,7 @@ function pushCombat(historyEvent){
   if(!fdb || !isGM()) return;
   var queued=combatPending&&combatPending!==combatInFlight?combatPending:null;
   var history=queued&&queued.history?queued.history.slice():[];
-  if(historyEvent) history.push(historyEvent);
+  if(historyEvent && !S.encounterPrepared) history.push(historyEvent);
   combatPending={data:combatData(),refs:queued?queued.refs:[],manual:true,history:history};
   rememberCombatChange(combatPending.data,(combatInFlight&&combatInFlight.history||[]).concat(history));
   combatStatus('Ожидаем сохранения боя…');

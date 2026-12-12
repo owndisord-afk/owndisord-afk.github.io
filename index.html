@@ -8,7 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>ДНД — Кампания</title>
-<link rel="stylesheet" href="./css/style.css?v=27">
+<link rel="stylesheet" href="./css/style.css?v=28">
 </head>
 <body class="guest">
 <nav class="top" aria-label="Главная навигация">
@@ -199,7 +199,7 @@
         <select id="encounterNpc"></select>
         <button id="encounterAdd" type="button">Добавить НПС</button>
       </div>
-      <p id="encounterHint" class="note" hidden>Отметьте НПС для инициативы. Остальные останутся в резерве.</p>
+      <p id="encounterHint" class="note" hidden>Отметьте НПС для очереди. Остальные попадут в резерв. После добавления задайте инициативу и нажмите «Начать бой».</p>
       <div id="encounterGroups"></div>
     </div>
     <div class="encounter-dialog-footer">
@@ -208,7 +208,7 @@
         <p id="encounterLaunchCount" role="status" hidden></p>
         <div class="encounter-dialog-buttons">
           <button id="encounterCancel" type="button">Отмена</button>
-          <button id="encounterSubmit" class="primary" type="submit">Сохранить</button>
+          <button id="encounterSubmit" class="primary" type="submit"><span>Сохранить</span></button>
         </div>
       </div>
     </div>
@@ -239,7 +239,7 @@
     <button id="next" class="bigY">Следующий ход</button>
     <div class="encounter-start">
       <button id="startFight" class="primary" title="Начать бой с первого существа в очереди инициативы">Начать бой</button>
-      <select id="encounterStart" class="gm-only" aria-label="Запуск из шаблона" disabled><option value="">Из шаблона…</option></select>
+      <select id="encounterStart" class="gm-only" aria-label="Добавить НПС из шаблона" disabled><option value="">Из шаблона…</option></select>
     </div>
     <button id="newFight" title="Завершить бой и сбросить очередь">Завершить бой</button>
   </div>
@@ -309,7 +309,7 @@
 </main>
 <div class="absent" id="absent"></div>
 </div>
-<script src="./js/battle.js?v=26"></script>
+<script src="./js/battle.js?v=28"></script>
 <script src="./js/lore.js"></script>
 <script src="./js/articles.js?v=25"></script>
 <script src="./js/map-view.js?v=25"></script>
@@ -322,14 +322,14 @@
 <script src="./vendor/firebase/10.12.2/firebase-firestore-compat.js"></script>
 <script src="./js/data.js?v=24"></script>
 <script src="./js/statistics.js?v=11"></script>
-<script src="./js/combat-sync.js?v=26"></script>
+<script src="./js/combat-sync.js?v=28"></script>
 <script src="./js/settings.js?v=24"></script>
 <script src="./js/login.js"></script>
 <script src="./js/player-queue.js"></script>
 <script src="./js/sheets.js?v=24"></script>
 <script src="./js/map-data.js?v=25"></script>
 <script src="./js/search.js?v=25"></script>
-<script src="./js/encounters.js?v=27"></script>
+<script src="./js/encounters.js?v=28"></script>
 <script src="./js/startup.js?v=26"></script>
 <script src="./js/pwa.js"></script>
 

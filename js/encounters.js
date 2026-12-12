@@ -91,7 +91,9 @@ function openEncounter(template,mode){
   $('encounterTitle').textContent=launch?name:mode==='new'?'Новый шаблон боя':copy?'Копия шаблона':'Редактирование шаблона';
   $('encounterHint').hidden=!launch;
   $('encounterLaunchCount').hidden=!launch;
-  $('encounterSubmit').textContent=launch?'Начать бой':'Сохранить';
+  const submitLabel=launch?'Добавить НПС из «'+name+'»':'Сохранить';
+  $('encounterSubmit').querySelector('span').textContent=submitLabel;
+  $('encounterSubmit').title=submitLabel;
   $('encounterSubmit').disabled=false;
   $('encounterCancel').disabled=false;
   encounterFormStatus('');
@@ -132,16 +134,23 @@ function renderEncounterLaunchCount(){
   $('encounterLaunchCount').innerHTML='<span>В инициативе <b>'+active+'</b></span><span>В резерве <b>'+(total-active)+'</b></span>';
 }
 
+function encounterMemberName(group,index){
+  return group.members[index].name?.trim() || group.name+(group.members.length>1?' '+(index+1):'');
+}
+
 function renderEncounterMembers(group,launch){
   return group.members.map((member,i)=>{
     const label='Экземпляр '+(i+1);
     const fullName=group.name+', '+label.toLowerCase();
     return '<div class="encounter-member" data-member="'+i+'">'+
-      (launch?'<label class="encounter-check"><input type="checkbox" data-field="selected" aria-label="'+escA(fullName)+
-        '"'+(member.selected?' checked':'')+'> <span>'+label+'</span></label>':'<b>'+label+'</b>')+
+      '<div class="encounter-member-name">'+
+      (launch?'<label class="encounter-check"><input type="checkbox" data-field="selected" aria-label="'+escA('В очередь: '+fullName)+
+        '"'+(member.selected?' checked':'')+'></label>':'')+
+      '<label class="encounter-fight-name">Имя в бою<input type="text" data-field="name" maxlength="120" value="'+
+      escA(encounterMemberName(group,i))+'" aria-label="'+escA('Имя в бою: '+fullName)+'"></label></div>'+
       '<label class="encounter-hp">ХП <input type="number" data-field="hp" min="0" max="'+ENCOUNTER_HP_LIMIT+
       '" value="'+escA(member.hp)+'" aria-label="'+escA('ХП: '+fullName)+'" required></label>'+
-      (launch?encounterNotes(member):
+      (launch?'':
         '<details class="encounter-member-notes"'+(member.features||member.comment?' open':'')+'><summary>Особенности и комментарий</summary>'+
         '<div><label>Особенности<textarea data-field="features" maxlength="400" rows="2">'+esc(member.features)+'</textarea></label>'+
         '<label>Комментарий ГМа<textarea data-field="comment" maxlength="400" rows="2">'+esc(member.comment)+'</textarea></label></div></details>')+
@@ -202,19 +211,19 @@ function resizeEncounterGroup(event){
 
 function prepareEncounterRoster(groups){
   return groups.flatMap(group=>group.members.map((member,i)=>({
-    id:newFightId(),npcId:group.npcId,name:group.name+(group.members.length>1?' '+(i+1):''),
+    id:newFightId(),npcId:group.npcId,name:encounterMemberName(group,i),
     hp:Number(member.hp),features:member.features,comment:member.comment,selected:member.selected
   })));
 }
 
 function activeEncounterNpc(participant){
-  const {id,npcId,name,hp,features,comment}=participant;
+  const {id,npcId,name,hp}=participant;
   return {id,npcId,name,hp,pc:false,active:true,init:'',tags:[],used:{},npcSynced:true,
-    encounter:{hp,features,comment}};
+    encounter:{hp}};
 }
 
-function launchEncounter(){
-  if(S.turn || encounterReserve.length){
+function stageEncounter(){
+  if(encounterInProgress()){
     encounterFormStatus('Сначала завершите текущий бой.');
     return;
   }
@@ -226,18 +235,14 @@ function launchEncounter(){
   if(!roster.length){encounterFormStatus('Оставьте хотя бы одного НПС.');return;}
   const active=roster.filter(row=>row.selected);
   const pcs=S.creatures.filter(creature=>creature.pc);
-  if(!active.length && !pcs.some(creature=>creature.active)){
-    encounterFormStatus('Выберите хотя бы одного участника для инициативы.');
-    return;
-  }
-  if(S.creatures.some(creature=>!creature.pc) &&
-    !confirm('Заменить НПС, уже добавленных в очередь, участниками шаблона?')) return;
+  if((S.creatures.some(creature=>!creature.pc) || encounterReserve.length) &&
+    !confirm('Заменить подготовленных НПС в очереди и резерве участниками этого шаблона?')) return;
 
-  S=Object.assign(fresh(),{npcs:S.npcs,creatures:pcs.concat(active.map(activeEncounterNpc))});
+  S=Object.assign(fresh(),{npcs:S.npcs,creatures:pcs.concat(active.map(activeEncounterNpc)),encounterPrepared:true});
   encounterReserve=roster.filter(row=>!row.selected).map(({selected,...participant})=>participant);
   $('encounterReserve').open=false;
   $('encounterDialog').close();
-  startPreparedQueue();
+  renderCombatChange();
 }
 
 function templateData(template){
@@ -264,7 +269,9 @@ async function saveEncounterTemplate(){
   if(!name){encounterFormStatus('Введите название.');return;}
   if(!encounterDraft.groups.length){encounterFormStatus('Добавьте хотя бы одного НПС.');return;}
   const replacement={name,description:$('encounterDescription').value.trim(),groups:encounterDraft.groups.map(group=>({
-    ...group,members:group.members.map(member=>({hp:Number(member.hp),features:member.features.trim(),comment:member.comment.trim()}))
+    ...group,members:group.members.map(member=>({
+      name:member.name?.trim()||'',hp:Number(member.hp),features:member.features.trim(),comment:member.comment.trim()
+    }))
   }))};
   const session=contentSession;
   encounterSaving=true;
@@ -289,7 +296,9 @@ async function saveEncounterTemplate(){
 
 function renderEncounterCombat(){
   const gm=isGM();
-  const running=!!S.turn || encounterReserve.length>0;
+  const running=encounterInProgress();
+  $('next').disabled=!!S.encounterPrepared;
+  $('prev').disabled=!!S.encounterPrepared;
   $('startFight').disabled=running;
   $('startFight').parentElement.hidden=running;
   $('encounterStart').disabled=!gm || running || !encounterTemplates.length;
@@ -348,7 +357,7 @@ $('encounterStart').onchange=event=>{
   const id=event.target.value;
   event.target.value='';
   const template=encounterTemplates.find(row=>row.id===id);
-  if(template && !S.turn && !encounterReserve.length) openEncounter(template,'launch');
+  if(template && !encounterInProgress()) openEncounter(template,'launch');
 };
 $('encounterAdd').onclick=addEncounterNpc;
 $('encounterGroups').addEventListener('input',updateEncounterMember);
@@ -361,7 +370,7 @@ $('encounterGroups').addEventListener('click',event=>{
 $('encounterForm').onsubmit=event=>{
   event.preventDefault();
   if(!isGM() || !encounterDraft || encounterSaving) return;
-  if(encounterDraft.mode==='launch') launchEncounter();
+  if(encounterDraft.mode==='launch') stageEncounter();
   else saveEncounterTemplate();
 };
 $('encounterCancel').onclick=()=>$('encounterDialog').close();

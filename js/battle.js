@@ -44,7 +44,7 @@ function newFightId(){ return 'fight-'+Date.now()+'-'+Math.random().toString(36)
 function fresh(){
   return {
     creatures: [],
-    custom: [], npcs: {}, turn: null, round: 1, seq: 0, fightId:newFightId()
+    custom: [], npcs: {}, turn: null, round: 1, seq: 0, fightId:newFightId(), encounterPrepared:false
   };
 }
 function load(){
@@ -264,7 +264,7 @@ function render(){
       '<span class="name">'+esc(c.name)+'<small>'+(c.pc?'игрок':'НПС')+'</small> '+
         '<button class="del" data-act="del" title="'+(c.pc?'Убрать из боя (нет на игре)':'Удалить')+'" aria-label="Убрать">×</button></span>'+
       '<div class="init-wrap"><input class="init" type="number" data-act="init" value="'+esc(String(c.init))+'" placeholder="Бросок" aria-label="Бросок инициативы"><small class="init-total">'+(initiativeTotal(c)==null?'':(fm(dexModOf(c)==null?0:dexModOf(c))+' = '+initiativeTotal(c)))+'</small></div>'+
-      '<div class="tags">'+c.tags.map(function(t,i){ return tagHTML(t,i); }).join('')+'</div>'+extraHTML(c)+(isGM() && c.encounter ? encounterNotes(c.encounter) : '')+
+      '<div class="tags">'+c.tags.map(function(t,i){ return tagHTML(t,i); }).join('')+'</div>'+extraHTML(c)+
     '</li>';
   }).join('');
   $('list').innerHTML = html || '<li class="empty">Список пуст</li>';
@@ -432,21 +432,22 @@ function reorderInitiativeDOM(){
   present.forEach(function(c){var v=initiativeTotal(c),dm=dexModOf(c),k=String(v)+'|'+String(dm==null?0:dm);if(v!=null&&counts[k]>1)tied[c.id]=true;});
   present.forEach(function(c){var row=list.querySelector('li[data-id="'+String(c.id).replace(/"/g,'\\"')+'"]');if(row){row.classList.toggle('tie',!!tied[c.id]);row.classList.toggle('current',S.turn===c.id);}});
 }
+function encounterInProgress(){
+  return !!S.turn || (!S.encounterPrepared && encounterReserve.length>0);
+}
 $('startFight').onclick = function(){
-  if(!isGM() || !canEditSharedCombat() || S.turn || encounterReserve.length) return;
-  startPreparedQueue();
-};
-function startPreparedQueue(){
+  if(!isGM() || !canEditSharedCombat() || encounterInProgress()) return;
   sortInitiative();
   var act = S.creatures.filter(function(c){return c.active;});
   if(!act.length){ alert('В очереди нет участников боя.'); return; }
+  S.encounterPrepared=false;
   S.turn = act[0].id;
   S.round = 1;
   startOfTurn(S.turn);
   renderCombatChange(newFightHistoryEvent('start'));
-}
+};
 $('next').onclick = function(){
-  if(!isGM() || !canEditSharedCombat()) return;
+  if(!isGM() || S.encounterPrepared || !canEditSharedCombat()) return;
   var act = S.creatures.filter(function(c){return c.active;});
   if(!act.length) return;
   var i = act.map(function(c){return c.id;}).indexOf(S.turn);

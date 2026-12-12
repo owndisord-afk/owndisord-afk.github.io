@@ -372,6 +372,7 @@ nav.top .authbox .auth-email{min-width:0;overflow:hidden;text-overflow:ellipsis;
   .npc-edit-preview #npcStatPreview,.settings-stat-preview #settingsStatPreview{width:var(--combat-stat-width);max-width:var(--combat-stat-width);min-width:0;box-sizing:border-box}
   .npc-edit-preview #npcStatPreview>.blk,.settings-stat-preview #settingsStatPreview>.blk{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
 }
+/* Keep the tracker at the same position when save messages appear or clear. */
 #combatStatus{height:3.5rem;margin:0 24px;flex-wrap:nowrap;align-items:center;overflow:auto}
 #combatMessage{min-width:0;overflow-wrap:anywhere}
 #retryCombat{flex:none}
@@ -514,7 +515,7 @@ body.music-player-pinned #v-music:not(.on) .music-card.active .music-frame{
 .encounter-combat-tools button,.encounter-start select{min-height:40px}
 .encounter-combat-tools #next{font-size:inherit;padding:7px 14px}
 .encounter-start{display:grid;gap:4px;min-width:0}
-.encounter-start[hidden],#combatStatus:has(#combatMessage:empty):has(#retryCombat[hidden]){display:none}
+.encounter-start[hidden]{display:none}
 .encounter-start select{min-height:34px;max-width:175px;font-size:.85rem}
 .encounter-combat-tools :disabled,.encounter-page :disabled,.encounter-dialog :disabled,.encounter-reserve :disabled{
   opacity:.5;cursor:default
@@ -564,6 +565,8 @@ body.music-player-pinned #v-music:not(.on) .music-card.active .music-frame{
 .encounter-dialog-actions{justify-content:space-between;gap:10px}
 .encounter-dialog-buttons{margin-left:auto;justify-content:end}
 .encounter-dialog-buttons button{min-height:42px}
+#encounterSubmit{max-width:100%;min-width:0;text-align:center;white-space:normal;overflow-wrap:anywhere}
+#encounterSubmit span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 #encounterFormStatus{margin:0 0 8px;color:var(--text);overflow-wrap:anywhere}
 #encounterLaunchCount:not([hidden]){display:flex;flex-wrap:wrap;gap:4px 14px;margin:0;color:var(--muted);font-size:.85rem}
 #encounterLaunchCount b{margin-left:2px;color:var(--text);font-variant-numeric:tabular-nums}
@@ -590,12 +593,17 @@ body.music-player-pinned #v-music:not(.on) .music-card.active .music-frame{
 .encounter-group-heading h3{margin:0 auto 0 0;font-size:.95rem;overflow-wrap:anywhere;min-width:0}
 .encounter-group-heading [data-remove]{border:0;padding:5px 0 5px 4px;font-size:.8rem}
 .encounter-group-heading [data-remove]:hover,.encounter-template-actions [data-action=delete]:hover{color:var(--text)}
-.encounter-member,.encounter-quantity,.encounter-hp,.encounter-check{min-width:0}
+.encounter-member,.encounter-quantity,.encounter-hp,.encounter-check,.encounter-member-name,.encounter-fight-name{min-width:0}
+.encounter-member-name{display:flex;align-items:center;gap:8px}
+.encounter-fight-name{flex:1;font-size:.78rem}
+.encounter-fight-name input{display:block;width:100%;min-height:34px;margin-top:2px;padding:4px 7px;font-size:.9rem}
+.encounter-member-name .encounter-check{width:22px;justify-content:center}
 .encounter-member{
   display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 10px;
   padding:5px 10px;border-top:1px solid var(--line);overflow-wrap:anywhere
 }
 .encounter-member label,.encounter-group-heading label{margin:0}
+.encounter-member .encounter-hp{align-self:end}
 .encounter-quantity,.encounter-hp,.encounter-check{display:flex;align-items:center;gap:6px}
 .encounter-quantity input,.encounter-hp input{
   flex:none;width:4.5rem;min-height:34px;padding:4px 7px;font-variant-numeric:tabular-nums
