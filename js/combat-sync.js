@@ -120,7 +120,7 @@ function combatData(){
     creatures:active.map(function(c){
       var total=initiativeTotal(c), bonus=dexModOf(c);
       return {id:c.id,name:c.name,pc:!!c.pc,init:total==null?'':total,initRoll:c.init===''||c.init==null?'':+c.init,
-        initMod:bonus==null?0:bonus,tags:c.pc?c.tags.map(function(t){
+        initMod:bonus==null?0:bonus,...(c.initGroup?{initGroup:c.initGroup}:{}),tags:c.pc?c.tags.map(function(t){
           return {t:t.t,note:t.note||'',dur:t.dur==null?'':t.dur,start:t.start==null?0:t.start};
         }):[]};
     })
@@ -136,7 +136,7 @@ function combatPublicData(data){
     stateVersion:2,revision:data.revision,encounterPrepared:data.encounterPrepared===true,
     creatures:data.creatures.map(function(row){
       return {id:row.id,name:row.name,pc:!!row.pc,init:row.init==null?'':row.init,
-        initRoll:sharedInitiativeRoll(row),initMod:Number(row.initMod)||0};
+        initRoll:sharedInitiativeRoll(row),initMod:Number(row.initMod)||0,...(!row.pc&&row.initGroup?{initGroup:row.initGroup}:{})};
     })
   };
   // Private data is paired with every new revision, including fights without NPCs.
@@ -181,6 +181,8 @@ function restoreSharedCombat(data,localProposal){
     var tags=row.pc?sharedPcTags(data,row,localProposal):((old&&old.tags)||[]);
     Object.assign(c,{id:row.id,name:row.pc&&row.name==='Амелия'?'Омела':row.name,pc:!!row.pc,active:true,init:sharedInitiativeRoll(row),
       sharedInitMod:Number(row.initMod)||0,tags:tags});
+    if(!c.pc && row.initGroup) c.initGroup=row.initGroup;
+    else delete c.initGroup;
     if(c.pc) c.pcId=String(c.id).replace(/^pc-/,'');
     else{
       if(links && Object.hasOwn(links,row.id)) c.npcId=links[row.id];

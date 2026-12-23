@@ -8,7 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>ДНД — Кампания</title>
-<link rel="stylesheet" href="./css/style.css?v=35">
+<link rel="stylesheet" href="./css/style.css?v=36">
 </head>
 <body class="guest">
 <nav class="top" aria-label="Главная навигация">
@@ -304,6 +304,23 @@
         <button id="npcAdd" type="submit" class="npc-add-button" title="Добавить в инициативу" aria-label="Добавить в инициативу" disabled>+</button>
         <p id="npcAddStatus" class="npc-add-status" role="status"></p>
     </form>
+    <dialog id="npcGroupDialog" class="encounter-dialog gm-only" aria-labelledby="npcGroupTitle">
+      <div class="encounter-dialog-heading"><h2 id="npcGroupTitle">Какая инициатива будет у этой группы существ?</h2></div>
+      <form id="npcGroupForm" class="encounter-dialog-footer">
+        <div id="npcGroupChoice"><div class="bar">
+          <button id="npcGroupTogether" type="button" class="primary">Единая инициатива</button>
+          <button id="npcGroupSeparate" type="button">Отдельная инициатива</button>
+        </div></div>
+        <div id="npcGroupRollFields" hidden>
+          <label for="npcGroupRoll">Введите бросок кубика</label>
+          <div class="bar">
+            <input id="npcGroupRoll" type="number" min="1" max="20" step="1" required disabled placeholder="d20">
+            <button type="submit" class="primary">Подтвердить</button>
+          </div>
+        </div>
+        <button id="npcGroupCancel" type="button">Отмена</button>
+      </form>
+    </dialog>
     <div class="npc-stat-list">
       <h2>Статблоки НПС</h2>
       <ul class="spell-color-legend" aria-label="Типы заклинаний">
@@ -317,7 +334,7 @@
 </main>
 <div class="absent" id="absent"></div>
 </div>
-<script src="./js/battle.js?v=35"></script>
+<script src="./js/battle.js?v=36"></script>
 <script src="./js/lore.js"></script>
 <script src="./js/articles.js?v=25"></script>
 <script src="./js/map-view.js?v=25"></script>
@@ -330,10 +347,10 @@
 <script src="./vendor/firebase/10.12.2/firebase-firestore-compat.js"></script>
 <script src="./js/data.js?v=34"></script>
 <script src="./js/statistics.js?v=11"></script>
-<script src="./js/combat-sync.js?v=28"></script>
+<script src="./js/combat-sync.js?v=36"></script>
 <script src="./js/settings.js?v=34"></script>
 <script src="./js/login.js"></script>
-<script src="./js/player-queue.js"></script>
+<script src="./js/player-queue.js?v=36"></script>
 <script src="./js/sheets.js?v=35"></script>
 <script src="./js/map-data.js?v=25"></script>
 <script src="./js/search.js?v=33"></script>

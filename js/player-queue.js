@@ -7,12 +7,12 @@ function renderQueue(){
     return;
   }
   $('qEmpty').textContent = ''; $('qRound').textContent = COMBAT.round;
-  var cr = visibleCombatCreatures(), initCounts = {}, tiedIds = {};
-  cr.forEach(function(c){ if(c.init!=='' && c.init!=null && !isNaN(+c.init)){ var k=String(+c.init)+'|'+String(c.initMod==null?0:c.initMod); initCounts[k]=(initCounts[k]||0)+1; } });
-  cr.forEach(function(c){ var k=String(+c.init)+'|'+String(c.initMod==null?0:c.initMod); if(c.init!=='' && c.init!=null && !isNaN(+c.init) && initCounts[k]>1) tiedIds[c.id]=true; });
+  var cr=visibleCombatCreatures(), ties=initiativeTies(cr,function(c){
+    return c.init==='' || c.init==null || isNaN(+c.init)?null:+c.init;
+  },function(c){return c.initMod;});
   $('qList').innerHTML = cr.map(function(c){
     var tags=getPlayerCombatTags(c);
-    return '<li class="row'+(c.pc?'':' npc')+(COMBAT.turn===c.id?' current':'')+(tiedIds[c.id]?' tie':'')+'" data-qid="'+escA(c.id)+'"><span class="name">'+esc(c.name)+'<small>'+(c.pc?'игрок':'НПС')+'</small></span><b style="font-size:22px;text-align:center">'+(c.init===''?'—':esc(c.init))+'</b><div class="tags qt">'+tags.map(function(t,i){ return tagHTML(t,i,COMBAT.round,false); }).join('')+'</div></li>';
+    return '<li class="row'+(c.pc?'':' npc')+(COMBAT.turn===c.id?' current':'')+(ties.has(c.id)?' tie':'')+'" data-qid="'+escA(c.id)+'"><span class="name">'+esc(c.name)+'<small>'+(c.pc?'игрок':'НПС')+'</small></span><b style="font-size:22px;text-align:center">'+(c.init===''?'—':esc(c.init))+'</b><div class="tags qt">'+tags.map(function(t,i){ return tagHTML(t,i,COMBAT.round,false); }).join('')+'</div></li>';
   }).join('');
   var pcs = cr.filter(function(c){ return c.pc && (isGM() || c.id==='pc-'+playerPcId()); }), sig = pcs.map(function(c){ return c.id; }).join();
   if(sig!==qSig){ qSig = sig; var cur = $('qWho').value; $('qWho').innerHTML = pcs.map(function(c){ return '<option value="'+escA(c.id)+'">'+esc(c.name)+'</option>'; }).join(''); if(cur && pcs.some(function(c){return c.id===cur;})) $('qWho').value = cur; }

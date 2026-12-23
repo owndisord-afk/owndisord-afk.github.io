@@ -598,6 +598,10 @@ body.music-player-pinned #v-music:not(.on) .music-card.active .music-frame{
   box-shadow:0 20px 64px #0008
 }
 .encounter-dialog::backdrop{background:color-mix(in srgb,var(--bg) 82%,transparent)}
+#npcGroupDialog{width:min(475px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+#npcGroupForm{display:grid;justify-items:start;gap:10px;padding-block:14px}
+#npcGroupRollFields label{margin-top:0}
+#npcGroupRoll{flex:0 0 86px;width:86px}
 #encounterForm{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:0;max-height:calc(100dvh - 28px)}
 .encounter-dialog-heading,#encounterBody,.encounter-dialog-footer{padding-inline:20px;min-width:0}
 .encounter-dialog-heading{padding-block:14px;border-bottom:1px solid var(--line)}
