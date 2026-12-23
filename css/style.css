@@ -351,7 +351,10 @@ body.has-mini-fight .view.on{margin-left:220px;width:calc(100% - 220px)}
 .npc-distance-list li{padding:5px 4px;overflow-wrap:anywhere;cursor:pointer}
 .distance-settings{max-width:520px}
 .distance-preset-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:0 0 8px}
-.npc-condition-immunities .chip{max-width:100%;overflow-wrap:anywhere}
+.condition-immunity-input{position:relative;display:inline-block;max-width:100%}
+.condition-immunity-input input{max-width:100%}
+.condition-immunity-list{position:absolute;inset:100% 0 auto;min-width:0;max-height:min(13rem,40vh)}
+.condition-immunity-list li{padding:5px 6px;overflow-wrap:anywhere;cursor:pointer}
 .npc-spell-level{min-width:0;margin:10px 0 0;padding:8px;border:1px solid var(--line);border-radius:8px}
 .npc-spell-level legend{padding:0 4px;color:var(--muted);font-size:14px}
 .npc-spell-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(155px,auto) auto;gap:6px;margin-bottom:6px}

@@ -262,7 +262,10 @@ function statHTML(c,N,previewNpc,layout){
     if(rows||spellInfo(N))spell='<hr class="sep"><div class="spellblock"><div class="spellhead"><b>Ячейки заклинаний</b>'+(spellInfo(N)?'<div class="spellparams">'+spellInfo(N)+'</div>':'')+'</div>'+(rows?'<table class="st">'+rows+'</table>':'')+'</div>';
   }else if(spellInfo(N))spell='<div class="spellblock spellblock-small"><div class="spellparams">'+spellInfo(N)+'</div></div>';
   blocks.spells=N.mage?spell:'';
-  var def='';[['imm','Иммунитет'],['res','Сопротивление'],['vul','Уязвимость']].forEach(function(l){if((N[l[0]]||[]).length)def+='<p style="margin:8px 0 0"><b>'+l[1]+':</b> '+N[l[0]].map(esc).join(', ')+'</p>';});
+  var defenses=combatNpc?NPC_DEFENSES:LISTS.slice(0,3);
+  var def=defenses.map(function([key,label]){
+    return Array.isArray(N[key]) && N[key].length?'<p style="margin:8px 0 0"><b>'+label+':</b> '+N[key].map(esc).join(', ')+'</p>':'';
+  }).join('');
   blocks.defenses=def;
   var order=layout?.order||STAT_ORDER, collapsed=layout?.collapsed||[], hidden='';
   var statClass=combatNpc?' combat-npc-stat'+(layout?'':' combat-npc-current'):'';
@@ -718,7 +721,11 @@ function setupAC(inp, ul, items, onEnter, onRemove, options){
       inp.removeAttribute('aria-activedescendant');
     }
   }
-  function pick(t){ inp.value = t; hide(); inp.dispatchEvent(new Event('change',{bubbles:true})); }
+  function pick(t){
+    inp.value=t; hide();
+    if(options?.onPick) options.onPick(t);
+    else inp.dispatchEvent(new Event('change',{bubbles:true}));
+  }
   function mark(){
     Array.prototype.forEach.call(ul.children,function(li,i){
       li.classList.toggle('sel',i===idx);
