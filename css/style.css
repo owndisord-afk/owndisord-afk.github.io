@@ -239,6 +239,7 @@ span.tag{display:inline-block}
 .dcbox b{font-size:19px;color:var(--brass)}
 .lockbtn{padding:0 6px;font-size:13px;border-radius:6px;margin-left:6px}.lockbtn.on{border-color:var(--brass);background:var(--tag)}
 .la-act{display:block;width:100%;text-align:left;margin:6px 0;padding:8px 10px;border-radius:8px}
+.action-distance{display:inline-block;color:var(--muted);font-size:12px;white-space:nowrap}
 .la-act .cost{float:right;color:var(--brass);font-weight:700}.la-act .note{display:block}.la-act.dis{opacity:.45;cursor:not-allowed}
 .spl{margin-top:3px}.spl-a{display:inline-block;margin:2px 4px 2px 0;padding:1px 9px;border:1px solid var(--line);border-radius:99px;font-size:13px;color:var(--text);text-decoration:none}
 a.spl-a{color:var(--pc)}a.spl-a:hover{border-color:var(--pc)}
@@ -340,6 +341,16 @@ body.has-mini-fight .view.on{margin-left:220px;width:calc(100% - 220px)}
   .sheet-speed-fields{grid-column:2 / -1}
 }
 .npc-edit-main input[type=file]{max-width:100%}
+.npc-action-name{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:end}
+.npc-action-name>.fld input{width:100%;min-width:0}
+.npc-distance-toggle{display:flex;align-items:center;gap:4px;min-height:38px;margin:0 0 10px;white-space:nowrap}
+.npc-distance-toggle input{margin:0}
+.npc-distance-fields{grid-column:1 / -1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}
+.npc-distance-fields label{display:flex;align-items:center;gap:4px;margin:0}
+.npc-distance-fields input{width:100px}
+.npc-distance-fields select{max-width:100%}
+.distance-settings{max-width:520px}
+.distance-preset-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:0 0 8px}
 .npc-spell-level{min-width:0;margin:10px 0 0;padding:8px;border:1px solid var(--line);border-radius:8px}
 .npc-spell-level legend{padding:0 4px;color:var(--muted);font-size:14px}
 .npc-spell-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(155px,auto) auto;gap:6px;margin-bottom:6px}

@@ -161,6 +161,10 @@ function extraHTML(c){
 function hpPct(cur,mx){ if(!mx || cur===''||cur==null||isNaN(cur)) return 0; return Math.max(0,Math.min(100,Math.round(cur/mx*100))); }
 function hpColor(p){ return p>50 ? 'var(--pc)' : p>25 ? 'var(--brass)' : 'var(--npc)'; }
 function spellInfo(N){ var parts=[]; if(N.showSpellInfo || N.mage){ if(N.dc!==''&&N.dc!=null) parts.push('<span>СЛ закл. <b>'+esc(N.dc)+'</b></span>'); if(N.spellAtk!==''&&N.spellAtk!=null) parts.push('<span>Мод. атаки закл. <b>'+esc(N.spellAtk)+'</b></span>'); } return parts.join(''); }
+function actionDistanceHTML(action,visible){
+  var distance=visible && action.distanceEnabled===true && normalizeActionDistance(action.distance);
+  return distance?' <span class="action-distance">'+distance+'&nbsp;фт.</span>':'';
+}
 function statHTML(c,N,previewNpc,layout){
   var u=c.used||(c.used={}), mx=npcMaxHp(c,N);
   if(!u.a)u.a={}; if(!u.s)u.s={}; if(!u.l)u.l={};
@@ -202,18 +206,19 @@ function statHTML(c,N,previewNpc,layout){
   var sk=skillsLine(N), sv=(N.saves||[]).map(function(k){var st=STATS.filter(function(x){return x[0]===k;})[0];return (st?st[1]:k.toUpperCase())+' '+fm(saveBonus(N,k));});
   blocks.saves=sv.length?'<p style="margin:8px 0 0"><b>Спасброски:</b> '+sv.join(', ')+'</p>':'';
   blocks.skills=sk?'<p style="margin:8px 0 0"><b>Навыки:</b> '+sk+'</p>':'';
-  var ab='';
+  var ab='', showDistance=isGM() && (combatNpc || previewNpc);
   (N.abilities||[]).forEach(function(a,i){
-    if(!a.tr&&!a.note&&!a.name&&!a.text)return;
+    var distance=actionDistanceHTML(a,showDistance);
+    if(!a.tr&&!a.note&&!a.name&&!a.text&&!distance)return;
     var n=+a.trn||1, used=u.a[i]||0, cells='', period=a.trp==='round'?'р/раунд':'р/день', lk=!!(u.lock&&u.lock[i]);
     if(a.tr)for(var k=0;k<n;k++)cells+='<span class="slot'+(k<used?' used':'')+'" data-su="a" data-i="'+i+'" data-k="'+k+'"></span>';
     var act=a.action?'<span class="actbadge act-'+escA(a.action)+'">'+({d:'д',bd:'бд',r:'р'}[a.action]||'')+'</span>':'';
     var uses=''; if(a.tr){uses=' <span class="note">'+n+' '+period+'</span> '+cells; if(a.trp==='round') uses+=' <button type="button" class="lockbtn'+(lk?' on':'')+'" data-lock="'+i+'" title="'+(lk?'Заблокировано от автосброса. Нажми, чтобы разблокировать':'Заблокировать от автосброса в начале раунда')+'">'+(lk?'🔒':'🔓')+'</button>'; }
-    ab+='<p style="margin:8px 0 0">'+act+'<b>'+esc(a.name||'Способность')+'</b>'+uses+(a.note?'<br><span class="note">'+esc(a.note)+'</span>':'')+'</p>';
+    ab+='<p style="margin:8px 0 0">'+act+'<b>'+esc(a.name||'Способность')+'</b>'+distance+uses+(a.note?'<br><span class="note">'+esc(a.note)+'</span>':'')+'</p>';
   });
   (N.attacks||[]).forEach(function(a){
     var act=a.action?'<span class="actbadge act-'+escA(a.action)+'">'+({d:'д',bd:'бд',r:'р'}[a.action]||'')+'</span>':'';
-    ab+='<p style="margin:8px 0 0">'+act+'<b>'+esc(a.name||'Атака')+'</b>'+(a.hit?' <span class="note">'+esc(a.hit)+'</span>':'')+(a.note?'<br><span class="note">'+esc(a.note)+'</span>':'')+'</p>';
+    ab+='<p style="margin:8px 0 0">'+act+'<b>'+esc(a.name||'Атака')+'</b>'+actionDistanceHTML(a,showDistance)+(a.hit?' <span class="note">'+esc(a.hit)+'</span>':'')+(a.note?'<br><span class="note">'+esc(a.note)+'</span>':'')+'</p>';
   });
   blocks.actions=ab?'<hr class="sep">'+ab:'';
   var la='';
@@ -221,7 +226,7 @@ function statHTML(c,N,previewNpc,layout){
     var totL=numOf(N.la)||0,usedL=(u.l||{})[0]||0,leftL=Math.max(0,totL-usedL),cellsL='';
     for(var q=0;q<totL;q++)cellsL+='<span class="slot'+(q<usedL?' used':'')+'" data-su="l" data-i="0" data-k="'+q+'"></span>';
     la='<hr class="sep"><div class="spellhead"><b>Легендарные действия</b><div class="dcbox"><span>Очки ЛД</span><b>'+leftL+'/'+totL+'</b></div></div>'+(totL?'<div style="margin-bottom:6px">'+cellsL+'</div>':'');
-    (N.lactions||[]).forEach(function(a,i){var cost=+a.cost||1,dis=leftL<cost;la+='<button type="button" class="la-act'+(dis?' dis':'')+'" data-la="'+i+'" title="'+(dis?'Не хватает очков':'Применить: −'+cost+' ОЛД')+'"><span class="cost">−'+cost+'</span><b>'+esc(a.name||'Действие')+'</b>'+(a.note?'<span class="note">'+esc(a.note)+'</span>':'')+'</button>';});
+    (N.lactions||[]).forEach(function(a,i){var cost=+a.cost||1,dis=leftL<cost;la+='<button type="button" class="la-act'+(dis?' dis':'')+'" data-la="'+i+'" title="'+(dis?'Не хватает очков':'Применить: −'+cost+' ОЛД')+'"><span class="cost">−'+cost+'</span><b>'+esc(a.name||'Действие')+'</b>'+actionDistanceHTML(a,showDistance)+(a.note?'<span class="note">'+esc(a.note)+'</span>':'')+'</button>';});
   }
   blocks.legendary=la;
   var spell='', showSpellAction=isGM() && (combatNpc || previewNpc);

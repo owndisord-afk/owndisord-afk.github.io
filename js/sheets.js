@@ -156,6 +156,28 @@ function npcSpellLevelHTML(level){
   return '<fieldset class="npc-spell-level" data-spell-level="'+level+'"><legend>'+title+'</legend>'+rows+
     '<button type="button" class="small" data-a="addNpcSpell">Добавить '+(level===0?'заговор':'заклинание')+'</button></fieldset>';
 }
+function npcDistanceOptions(value){
+  return '<option value="">Вручную</option>'+(settingsSaved?.distance||DEFAULT_DISTANCE_PRESETS).map(function(preset){
+    return '<option value="'+preset+'"'+(preset===value?' selected':'')+'>'+preset+'</option>';
+  }).join('');
+}
+function refreshNpcDistancePresets(){
+  $('npcRoot').querySelectorAll('[data-distance-preset]').forEach(function(select){
+    var input=select.closest('.npc-distance-fields').querySelector('[data-action-distance]');
+    select.innerHTML=npcDistanceOptions(normalizeActionDistance(input.value));
+  });
+}
+function actionNameField(path,label,action){
+  var name=F(path+'name',label,action.name);
+  if(HK!=='npc') return name;
+  var toggle='<label class="npc-distance-toggle"><input type="checkbox" data-p="'+path+'distanceEnabled" data-re="1" data-distance-toggle'+(action.distanceEnabled===true?' checked':'')+'> Дистанция</label>';
+  var fields='';
+  if(action.distanceEnabled===true){
+    fields='<div class="npc-distance-fields"><select aria-label="Пресет дистанции" data-distance-preset>'+npcDistanceOptions(normalizeActionDistance(action.distance))+'</select>'+
+      '<label><input data-p="'+path+'distance" data-action-distance aria-label="Обычная и дальняя дистанция в футах" placeholder="20/60" value="'+escA(action.distance||'')+'"> фт.</label></div>';
+  }
+  return '<div class="npc-action-name">'+name+toggle+fields+'</div>';
+}
 function formHTML(){
   var e = ed, h = '<div class="bar" style="justify-content:space-between"><h1>'+(edId?(HK==='pcs'?'Редактирование персонажа':'Редактирование NPC'):(HK==='pcs'?'Новый персонаж':'Новый NPC'))+'</h1><div class="bar"><button class="bigY" data-a="save">Сохранить</button><button data-a="cancel">Отмена</button>'+(edId&&isGM()?'<button class="small" data-a="del" style="color:var(--npc)">Удалить</button>':'')+'</div></div>';
   h += '<p class="note" data-sheet-status role="status" hidden></p><div class="npc-edit-layout"><div class="npc-edit-main">';
@@ -194,20 +216,20 @@ function formHTML(){
   h += '<div class="fld"><label>Описание</label><textarea data-p="desc">'+esc(e.desc||'')+'</textarea></div>';
   e.abilities.forEach(function(a,i){
     var P = 'abilities.'+i+'.';
-    h += '<div class="blk"><div class="bar" style="justify-content:space-between"><b>Способность</b><button class="small" data-move-ab="'+i+'" data-dir="-1" title="Вверх">↑</button><button class="small" data-move-ab="'+i+'" data-dir="1" title="Вниз">↓</button><button class="small" data-a="rmAb" data-i="'+i+'">Удалить</button></div>'+F(P+'name','Название',a.name)+'<div class="fld"><label>Тип действия</label><select data-p="'+P+'action"><option value="">—</option><option value="d"'+(a.action==='d'?' selected':'')+'>д — действие</option><option value="bd"'+(a.action==='bd'?' selected':'')+'>бд — бонусное действие</option><option value="r"'+(a.action==='r'?' selected':'')+'>р — реакция</option></select></div><div class="fld note-field"><label>Краткая заметка</label><textarea data-p="'+P+'note">'+esc(a.note||'')+'</textarea></div>'+'<div class="fld"><label>Текст способности</label><textarea data-p="'+P+'text">'+esc(a.text||'')+'</textarea></div>'
+    h += '<div class="blk"><div class="bar" style="justify-content:space-between"><b>Способность</b><button class="small" data-move-ab="'+i+'" data-dir="-1" title="Вверх">↑</button><button class="small" data-move-ab="'+i+'" data-dir="1" title="Вниз">↓</button><button class="small" data-a="rmAb" data-i="'+i+'">Удалить</button></div>'+actionNameField(P,'Название',a)+'<div class="fld"><label>Тип действия</label><select data-p="'+P+'action"><option value="">—</option><option value="d"'+(a.action==='d'?' selected':'')+'>д — действие</option><option value="bd"'+(a.action==='bd'?' selected':'')+'>бд — бонусное действие</option><option value="r"'+(a.action==='r'?' selected':'')+'>р — реакция</option></select></div><div class="fld note-field"><label>Краткая заметка</label><textarea data-p="'+P+'note">'+esc(a.note||'')+'</textarea></div>'+'<div class="fld"><label>Текст способности</label><textarea data-p="'+P+'text">'+esc(a.text||'')+'</textarea></div>'
       +'<div class="fld"><label><input type="checkbox" data-p="'+P+'tr" data-re="1" style="width:auto"'+(a.tr?' checked':'')+'> Трекер</label>'+(a.tr?'<select data-p="'+P+'trn" data-num="1">'+[1,2,3,4,5,6].map(function(c){ return '<option value="'+c+'"'+((+a.trn||1)===c?' selected':'')+'>'+c+' раз</option>'; }).join('')+'</select><select data-p="'+P+'trp"><option value="day"'+(a.trp!=='round'?' selected':'')+'>в день</option><option value="round"'+(a.trp==='round'?' selected':'')+'>за раунд</option></select>':'')+'</div>'
       +'<div class="fld"><label><input type="checkbox" data-p="'+P+'rc" data-re="1" style="width:auto"'+(a.rc?' checked':'')+'> Перезарядка</label>'+(a.rc?'<div class="chips">'+[4,5,6].map(function(c){ return chip(P+'rcv',c,c,(a.rcv||[]).indexOf(c)>-1||(a.rcv||[]).indexOf(''+c)>-1); }).join('')+'</div>':'')+'</div></div>';
   });
   h += '<button data-a="addAb">Добавить способность</button>';
   e.attacks.forEach(function(a,i){
     var P = 'attacks.'+i+'.';
-    h += '<div class="blk"><div class="bar" style="justify-content:space-between"><b>Атака</b><button class="small" data-move-at="'+i+'" data-dir="-1" title="Вверх">↑</button><button class="small" data-move-at="'+i+'" data-dir="1" title="Вниз">↓</button><button class="small" data-a="rmAt" data-i="'+i+'">Удалить</button></div>'+F(P+'name','Название атаки',a.name)+F(P+'hit','На попадание',a.hit)+'<div class="fld"><label>Тип действия</label><select data-p="'+P+'action"><option value="">—</option><option value="d"'+(a.action==='d'?' selected':'')+'>д — действие</option><option value="bd"'+(a.action==='bd'?' selected':'')+'>бд — бонусное действие</option><option value="r"'+(a.action==='r'?' selected':'')+'>р — реакция</option></select></div><div class="fld note-field"><label>Краткая заметка</label><textarea data-p="'+P+'note">'+esc(a.note||'')+'</textarea></div><div class="fld"><label>Текст способности</label><textarea data-p="'+P+'text">'+esc(a.text||'')+'</textarea></div></div>';
+    h += '<div class="blk"><div class="bar" style="justify-content:space-between"><b>Атака</b><button class="small" data-move-at="'+i+'" data-dir="-1" title="Вверх">↑</button><button class="small" data-move-at="'+i+'" data-dir="1" title="Вниз">↓</button><button class="small" data-a="rmAt" data-i="'+i+'">Удалить</button></div>'+actionNameField(P,'Название атаки',a)+F(P+'hit','На попадание',a.hit)+'<div class="fld"><label>Тип действия</label><select data-p="'+P+'action"><option value="">—</option><option value="d"'+(a.action==='d'?' selected':'')+'>д — действие</option><option value="bd"'+(a.action==='bd'?' selected':'')+'>бд — бонусное действие</option><option value="r"'+(a.action==='r'?' selected':'')+'>р — реакция</option></select></div><div class="fld note-field"><label>Краткая заметка</label><textarea data-p="'+P+'note">'+esc(a.note||'')+'</textarea></div><div class="fld"><label>Текст способности</label><textarea data-p="'+P+'text">'+esc(a.text||'')+'</textarea></div></div>';
   });
   h += ' <button data-a="addAt">Добавить атаку</button>';
   h += '<div class="blk"><b>Легендарные действия</b><div class="fld"><label>Очков ЛД в пуле (обновляется в начале хода непися)</label><input type="number" min="0" data-p="la" data-num="1" style="width:120px" value="'+escA(e.la==null?'':e.la)+'"></div>';
   (e.lactions||[]).forEach(function(a,i){
     var P = 'lactions.'+i+'.';
-    h += '<div class="blk" style="background:var(--panel2)"><div class="bar" style="justify-content:space-between"><b>Действие</b><button class="small" data-a="rmLa" data-i="'+i+'">Удалить</button></div>'+F(P+'name','Название',a.name)+'<div class="fld"><label>Стоимость (очков ЛД)</label><select data-p="'+P+'cost" data-num="1">'+[1,2,3,4,5].map(function(c){ return '<option value="'+c+'"'+((+a.cost||1)===c?' selected':'')+'>'+c+'</option>'; }).join('')+'</select></div>'+'<div class="fld note-field"><label>Краткое описание (видно в статблоке)</label><textarea data-p="'+P+'note">'+esc(a.note||'')+'</textarea></div>'+'<div class="fld"><label>Полное описание (только в листе непися)</label><textarea data-p="'+P+'text">'+esc(a.text||'')+'</textarea></div></div>';
+    h += '<div class="blk" style="background:var(--panel2)"><div class="bar" style="justify-content:space-between"><b>Действие</b><button class="small" data-a="rmLa" data-i="'+i+'">Удалить</button></div>'+actionNameField(P,'Название',a)+'<div class="fld"><label>Стоимость (очков ЛД)</label><select data-p="'+P+'cost" data-num="1">'+[1,2,3,4,5].map(function(c){ return '<option value="'+c+'"'+((+a.cost||1)===c?' selected':'')+'>'+c+'</option>'; }).join('')+'</select></div>'+'<div class="fld note-field"><label>Краткое описание (видно в статблоке)</label><textarea data-p="'+P+'note">'+esc(a.note||'')+'</textarea></div>'+'<div class="fld"><label>Полное описание (только в листе непися)</label><textarea data-p="'+P+'text">'+esc(a.text||'')+'</textarea></div></div>';
   });
   h += '<button data-a="addLa">Добавить легендарное действие</button></div>';
   LISTS.forEach(function(l){
@@ -241,9 +263,18 @@ function bindSheet(R){
     var v = el.type==='checkbox' ? el.checked : el.value;
     if(el.dataset.num) v = v==='' ? '' : +v;
     setP(el.dataset.p, v);
+    if(el.hasAttribute('data-action-distance')){
+      el.setCustomValidity('');
+      var select=el.closest('.npc-distance-fields').querySelector('[data-distance-preset]');
+      var distance=normalizeActionDistance(v);
+      select.value=Array.from(select.options).some(function(option){return option.value===distance;})?distance:'';
+    }
     var preview=R.querySelector('#npcStatPreview'); if(preview){try{preview.innerHTML=sheetStatPreviewHTML();}catch(err){preview.innerHTML='<p class="note">Предпросмотр временно недоступен.</p>';}}
     if(/^stats\./.test(el.dataset.p) || /^modOverrides\./.test(el.dataset.p) || el.dataset.p==='cr') refreshMods();
-    if(el.dataset.re) again();
+    if(el.dataset.re){
+      again();
+      if(el.hasAttribute('data-distance-toggle')) R.querySelector('[data-p="'+el.dataset.p+'"]')?.focus({preventScroll:true});
+    }
   }
   R.addEventListener('input', function(e){
     if(e.target.id==='npcQ'){ NQ = e.target.value; var ul = R.querySelector('.nlist'); if(ul) ul.innerHTML = listRows(); return; }
@@ -277,6 +308,11 @@ function bindSheet(R){
         if(editingHere(draft)) updateSheetSaveUI(R,draft);
       });
       return;
+    }
+    if(e.target.hasAttribute('data-distance-preset') && e.target.value){
+      var distanceInput=e.target.closest('.npc-distance-fields').querySelector('[data-action-distance]');
+      distanceInput.value=e.target.value;
+      onField(distanceInput);
     }
     if(e.target.dataset.p && (e.target.type==='checkbox' || e.target.tagName==='SELECT')) onField(e.target);
   });
@@ -342,6 +378,11 @@ function bindSheet(R){
       if(invalidSpeed){ invalidSpeed.reportValidity(); return; }
       var data = JSON.parse(JSON.stringify(ed)); if(HK==='pcs') data.initiativeName=String(data.initiativeName||data.name||'').trim()||data.name; delete data.id;
       if(HK==='npc'){
+        var invalidDistance=Array.from(R.querySelectorAll('[data-action-distance]')).find(function(input){return !normalizeActionDistance(input.value);});
+        if(invalidDistance){invalidDistance.setCustomValidity(DISTANCE_HELP);invalidDistance.reportValidity();return;}
+        [data.abilities,data.attacks,data.lactions].flat().forEach(function(action){
+          if(action.distanceEnabled===true) action.distance=normalizeActionDistance(action.distance);
+        });
         data.spells=Object.fromEntries(Object.entries(data.spells).map(function([level,spells]){
           var filled=spells.filter(function(spell){return spell.name?.trim() || spell.url?.trim() || spell.action;});
           return [level,filled.map(function(spell){return {name:spell.name||'',url:spell.url||'',action:spell.action||''};})];
