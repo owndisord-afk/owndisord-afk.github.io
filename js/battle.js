@@ -184,17 +184,18 @@ function actionDistanceHTML(action,visible){
 function statHTML(c,N,previewNpc,layout){
   var u=c.used||(c.used={}), mx=npcMaxHp(c,N);
   if(!u.a)u.a={}; if(!u.s)u.s={}; if(!u.l)u.l={};
-  var avatar=N.tokenImage||N.image||'', blocks={}, combatNpc=!c.pc && !!c.npcId;
+  var avatar=N.tokenImage||N.image||'', blocks={}, combatNpc=!c.pc && (!!c.npcId || previewNpc);
+  var previewDisabled=previewNpc?' disabled':'';
   var sourceName=(!c.pc && c.npcId && N.name) || c.name;
   var fightName=sourceName!==c.name?'<div class="stat-fight-name">'+esc(c.name)+'</div>':'';
-  blocks.header=fightName+'<a class="stat-sheet-link" href="#'+(c.pc?'pcs':'npc')+'/'+N.id+'" target="_blank" rel="noopener" title="Открыть лист персонажа">'+(avatar?'<img class="npc-mini" src="'+escA(avatar)+'" alt="">':'')+'<span>'+esc(sourceName)+'</span></a>';
-  var hpInput='<input type="number" data-hpid="'+c.id+'" data-act="hp"'+(combatNpc?' aria-label="Текущие ХП"':'')+' value="'+(c.hp==null?'':c.hp)+'">';
+  var title=(avatar?'<img class="npc-mini" src="'+escA(avatar)+'" alt="">':'')+'<span>'+esc(sourceName)+'</span>';
+  blocks.header=fightName+(previewNpc && !N.id?'<div class="stat-sheet-link">'+title+'</div>':
+    '<a class="stat-sheet-link" href="#'+(c.pc?'pcs':'npc')+'/'+N.id+'" target="_blank" rel="noopener" title="Открыть лист персонажа">'+title+'</a>');
+  var hpInput='<input type="number" data-hpid="'+c.id+'" data-act="hp"'+(combatNpc?' aria-label="Текущие ХП"':'')+(previewNpc?' readonly':'')+' value="'+(c.hp==null?'':c.hp)+'">';
   var hpBar='<div class="hpbar"><i data-hpbar="'+c.id+'" style="width:'+hpPct(c.hp,mx)+'%;background:'+hpColor(hpPct(c.hp,mx))+'"></i></div>';
   var maxHp=mx==null?'—':mx;
   if(!combatNpc){
-    var healing=!c.pc && previewNpc
-      ?'<div class="hpcell heal"><span>Лечение</span><input type="number" data-act="heal" aria-label="Лечение" placeholder="0" readonly></div>':'';
-    blocks.hp='<div class="hpbox'+(healing?' with-healing':'')+'"><div class="hpcell"><span>Max ХП</span><b>'+maxHp+'</b></div><div class="hpcell cur"><span>Текущие ХП</span>'+hpInput+'</div><div class="hpcell dmg"><span>Урон</span><input class="damage" type="number" data-act="dmg" placeholder="0"></div>'+healing+hpBar+'</div>';
+    blocks.hp='<div class="hpbox"><div class="hpcell"><span>Max ХП</span><b>'+maxHp+'</b></div><div class="hpcell cur"><span>Текущие ХП</span>'+hpInput+'</div><div class="hpcell dmg"><span>Урон</span><input class="damage" type="number" data-act="dmg" placeholder="0"></div>'+hpBar+'</div>';
   }
   var mini='<div class="ministats'+(combatNpc?' combat-ministats':'')+'"><div><span>КД</span><b>'+esc(N.ac||'—')+'</b></div><div><span>БМ</span><b>'+dashS(N.cr)+'</b></div><div><span>П. вним.</span><b>'+dashS(passiveOf(N))+'</b></div>';
   var spellStats=!N.mage&&spellInfo(N)?'<div><span>СЛ закл.</span><b>'+dashS(N.dc)+'</b></div><div><span>Атака закл.</span><b>'+dashS(N.spellAtk)+'</b></div>':'';
@@ -229,7 +230,7 @@ function statHTML(c,N,previewNpc,layout){
     var n=+a.trn||1, used=u.a[i]||0, cells='', period=a.trp==='round'?'р/раунд':'р/день', lk=!!(u.lock&&u.lock[i]);
     if(a.tr)for(var k=0;k<n;k++)cells+='<span class="slot'+(k<used?' used':'')+'" data-su="a" data-i="'+i+'" data-k="'+k+'"></span>';
     var act=a.action?'<span class="actbadge act-'+escA(a.action)+'">'+({d:'д',bd:'бд',r:'р'}[a.action]||'')+'</span>':'';
-    var uses=''; if(a.tr){uses=' <span class="note">'+n+' '+period+'</span> '+cells; if(a.trp==='round') uses+=' <button type="button" class="lockbtn'+(lk?' on':'')+'" data-lock="'+i+'" title="'+(lk?'Заблокировано от автосброса. Нажми, чтобы разблокировать':'Заблокировать от автосброса в начале раунда')+'">'+(lk?'🔒':'🔓')+'</button>'; }
+    var uses=''; if(a.tr){uses=' <span class="note">'+n+' '+period+'</span> '+cells; if(a.trp==='round') uses+=' <button type="button" class="lockbtn'+(lk?' on':'')+'" data-lock="'+i+'"'+previewDisabled+' title="'+(lk?'Заблокировано от автосброса. Нажми, чтобы разблокировать':'Заблокировать от автосброса в начале раунда')+'">'+(lk?'🔒':'🔓')+'</button>'; }
     ab+='<p style="margin:8px 0 0">'+act+'<b>'+esc(a.name||'Способность')+'</b>'+distance+uses+(a.note?'<br><span class="note">'+esc(a.note)+'</span>':'')+'</p>';
   });
   (N.attacks||[]).forEach(function(a){
@@ -242,7 +243,7 @@ function statHTML(c,N,previewNpc,layout){
     var totL=numOf(N.la)||0,usedL=(u.l||{})[0]||0,leftL=Math.max(0,totL-usedL),cellsL='';
     for(var q=0;q<totL;q++)cellsL+='<span class="slot'+(q<usedL?' used':'')+'" data-su="l" data-i="0" data-k="'+q+'"></span>';
     la='<hr class="sep"><div class="spellhead"><b>Легендарные действия</b><div class="dcbox"><span>Очки ЛД</span><b>'+leftL+'/'+totL+'</b></div></div>'+(totL?'<div style="margin-bottom:6px">'+cellsL+'</div>':'');
-    (N.lactions||[]).forEach(function(a,i){var cost=+a.cost||1,dis=leftL<cost;la+='<button type="button" class="la-act'+(dis?' dis':'')+'" data-la="'+i+'" title="'+(dis?'Не хватает очков':'Применить: −'+cost+' ОЛД')+'"><span class="cost">−'+cost+'</span><b>'+esc(a.name||'Действие')+'</b>'+actionDistanceHTML(a,showDistance)+(a.note?'<span class="note">'+esc(a.note)+'</span>':'')+'</button>';});
+    (N.lactions||[]).forEach(function(a,i){var cost=+a.cost||1,dis=leftL<cost;la+='<button type="button" class="la-act'+(dis?' dis':'')+'" data-la="'+i+'"'+previewDisabled+' title="'+(dis?'Не хватает очков':'Применить: −'+cost+' ОЛД')+'"><span class="cost">−'+cost+'</span><b>'+esc(a.name||'Действие')+'</b>'+actionDistanceHTML(a,showDistance)+(a.note?'<span class="note">'+esc(a.note)+'</span>':'')+'</button>';});
   }
   blocks.legendary=la;
   var spell='', showSpellAction=isGM() && (combatNpc || previewNpc);
@@ -256,9 +257,10 @@ function statHTML(c,N,previewNpc,layout){
   var def='';[['imm','Иммунитет'],['res','Сопротивление'],['vul','Уязвимость']].forEach(function(l){if((N[l[0]]||[]).length)def+='<p style="margin:8px 0 0"><b>'+l[1]+':</b> '+N[l[0]].map(esc).join(', ')+'</p>';});
   blocks.defenses=def;
   var order=layout?.order||STAT_ORDER, collapsed=layout?.collapsed||[], hidden='';
-  var h='<div class="blk" data-id="'+c.id+'">';
+  var statClass=combatNpc?' combat-npc-stat'+(layout?'':' combat-npc-current'):'';
+  var h='<div class="blk'+statClass+'" data-id="'+c.id+'">';
   if(combatNpc){
-    var reaction='<label class="combat-reaction" title="Реакция потрачена"><span class="actbadge act-r" aria-hidden="true">R</span><input type="checkbox" data-act="reaction" aria-label="Реакция потрачена"'+(u.reaction?.spent?' checked':'')+'></label>';
+    var reaction='<label class="combat-reaction" title="Реакция потрачена"><span class="actbadge act-r" aria-hidden="true">R</span><input type="checkbox" data-act="reaction" aria-label="Реакция потрачена"'+(u.reaction?.spent?' checked':'')+previewDisabled+'></label>';
     if(order.find(function(key){return blocks[key] && !collapsed.includes(key);})==='header'){
       blocks.header='<div class="combat-stat-heading"><div>'+blocks.header+'</div>'+reaction+'</div>';
     }else{
@@ -277,6 +279,9 @@ function statHTML(c,N,previewNpc,layout){
   return h+'</div>';
 }
 
+function npcTurnStatLayout(c,open){
+  return c && c.id!==S.turn ? {collapsed:STAT_COLLAPSED,open:open} : undefined;
+}
 function renderStat(){
   var cur = '', rest = '', list=$('statAll');
   var opened=new Set(Array.from(list.querySelectorAll('.stat-details[open]'),function(details){
@@ -285,11 +290,13 @@ function renderStat(){
   if(isGM()) S.creatures.forEach(function(c){
     if(!c.active) return;
     var N = npcOf(c); if(!N) return;
-    if(c.id===S.turn) cur = statHTML(c,N);
-    else rest += statHTML(c,N,false,{collapsed:STAT_COLLAPSED,open:opened.has(c.id)});
+    var stat=statHTML(c,N,false,npcTurnStatLayout(c,opened.has(c.id)));
+    if(c.id===S.turn) cur=stat;
+    else rest+=stat;
   });
   $('stat').innerHTML = cur || '<div class="placeholder">Здесь появится статблок непися, когда подойдёт его ход</div>';
   list.innerHTML = rest || '<p class="note">Статблоки неписей, добавленных в бой из базы, будут здесь.</p>';
+  if(isGM() && typeof refreshSheetStatPreview==='function' && HK==='npc') refreshSheetStatPreview();
 }
 (function(){
   var tracker=$('v-tracker'), nav=document.querySelector('nav.top');

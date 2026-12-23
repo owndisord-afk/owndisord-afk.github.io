@@ -4,8 +4,23 @@ function clearActiveSheet(){
   ed = null;
   edId = null;
 }
-function sheetStatPreviewHTML(){
-  return statHTML({id:'npc-preview',name:ed.name||'Название NPC',hp:ed.hp,used:{a:{},s:{},l:{},lock:{}}},ed,HK==='npc');
+function refreshSheetStatPreview(){
+  if(!activeSheetDraft || !ed) return;
+  var preview=$(cx.root).querySelector('#npcStatPreview');
+  if(!preview) return;
+  var npcPreview=HK==='npc', instance=null;
+  if(npcPreview && edId){
+    var instances=S.creatures.filter(function(c){return c.active && !c.pc && c.npcId===edId;});
+    instance=instances.find(function(c){return c.id===S.turn;})||instances[0];
+  }
+  var sample={id:'npc-preview',name:ed.name||'Название NPC',hp:npcPreview?(numOf(ed.hp)??''):ed.hp};
+  var creature=instance?{...sample,...instance,id:sample.id,used:structuredClone(instance.used||{})}:sample;
+  var open=!!preview.querySelector('.stat-details[open]');
+  try{
+    preview.innerHTML=statHTML(creature,ed,npcPreview,npcTurnStatLayout(instance,open));
+  }catch(err){
+    preview.innerHTML='<p class="note">Не удалось построить предпросмотр: '+esc(err.message||err)+'</p>';
+  }
 }
 function openSheetEditor(root, parts, source){
   var path = '#'+parts.join('/'), draft = sheetDrafts.get(path);
@@ -35,18 +50,11 @@ function openSheetEditor(root, parts, source){
     input.value = draft.addInputs[input.dataset.add]||'';
   });
   updateSheetSaveUI(root,draft);
-  var preview = root.querySelector('#npcStatPreview');
-  if(preview){
-    try{
-      preview.innerHTML = sheetStatPreviewHTML();
-    }catch(err){
-      preview.innerHTML = '<p class="note">Не удалось построить предпросмотр: '+esc(err.message||err)+'</p>';
-    }
-  }
+  refreshSheetStatPreview();
 }
 function updateSheetSaveUI(root,draft){
   root.querySelectorAll('button, input, textarea, select').forEach(function(control){
-    control.disabled = draft.pending;
+    if(!control.closest('#npcStatPreview')) control.disabled = draft.pending;
   });
   var saveButton = root.querySelector('[data-a="save"]');
   if(saveButton && draft.imageJob) saveButton.disabled = true;
@@ -109,8 +117,8 @@ function sheetHTML(n){
   if(sk.length) h += '<p><b>Навыки:</b> '+sk.join(', ')+'</p>';
   LISTS.forEach(function(l){ if((n[l[0]]||[]).length) h += '<p><b>'+l[1]+':</b> '+n[l[0]].map(esc).join(', ')+'</p>'; });
   if(n.mage){
-    var rows = ''; var cz0 = spellLinks((n.spells||{})[0]); if(cz0) rows += '<tr><td>Заг.</td><td><div class="spl">'+cz0+'</div></td></tr>';
-    for(var l=1;l<=9;l++){ var c = (n.slots||{})[l]||0; if(c){ var sp0 = spellLinks((n.spells||{})[l]); rows += '<tr><td>'+l+'</td><td>'+new Array(c+1).join('<span class="slot"></span>')+(sp0?'<div class="spl">'+sp0+'</div>':'')+'</td></tr>'; } }
+    var rows = ''; var cz0 = spellLinks((n.spells||{})[0],HK==='npc'); if(cz0) rows += '<tr><td>Заг.</td><td><div class="spl">'+cz0+'</div></td></tr>';
+    for(var l=1;l<=9;l++){ var c = (n.slots||{})[l]||0; if(c){ var sp0 = spellLinks((n.spells||{})[l],HK==='npc'); rows += '<tr><td>'+l+'</td><td>'+new Array(c+1).join('<span class="slot"></span>')+(sp0?'<div class="spl">'+sp0+'</div>':'')+'</td></tr>'; } }
     h += '<div class="blk"><b>Ячейки заклинаний</b> <span class="note">СЛ спасброска: '+dash(n.dc)+'</span><table class="st">'+(rows||'<tr><td colspan="2" class="note">Не настроены</td></tr>')+'</table></div>';
   }
   if(n.desc) h += '<div class="blk"><b>Описание</b><p style="white-space:pre-wrap">'+esc(n.desc)+'</p></div>';
@@ -256,7 +264,6 @@ function bindSheet(R){
     Array.prototype.forEach.call(R.querySelectorAll('[data-p="initiative"]'),function(x){if(ed.initiative===''||ed.initiative==null)x.value=initiativeModOf(ed)==null?'':initiativeModOf(ed);});
     Array.prototype.forEach.call(R.querySelectorAll('[data-p^="saveOverrides."]'),function(x){var k=x.dataset.p.split('.')[1];if(!ed.saveOverrides||ed.saveOverrides[k]===''||ed.saveOverrides[k]==null)x.value=saveBonus(ed,k)==null?'':saveBonus(ed,k);});
     Array.prototype.forEach.call(R.querySelectorAll('[data-p^="skillOverrides."]'),function(x){var k=x.dataset.p.slice('skillOverrides.'.length);if(!ed.skillOverrides||ed.skillOverrides[k]===''||ed.skillOverrides[k]==null)x.value=skillBonus(ed,k)==null?'':skillBonus(ed,k);});
-    var preview=R.querySelector('#npcStatPreview'); if(preview){try{preview.innerHTML=sheetStatPreviewHTML();}catch(err){preview.innerHTML='<p class="note">Предпросмотр временно недоступен.</p>';}}
   }
   function onField(el){
     activeSheetDraft.dirty = true;
@@ -264,12 +271,11 @@ function bindSheet(R){
     if(el.dataset.num) v = v==='' ? '' : +v;
     setP(el.dataset.p, v);
     if(el.hasAttribute('data-action-distance')) el.setCustomValidity('');
-    var preview=R.querySelector('#npcStatPreview'); if(preview){try{preview.innerHTML=sheetStatPreviewHTML();}catch(err){preview.innerHTML='<p class="note">Предпросмотр временно недоступен.</p>';}}
     if(/^stats\./.test(el.dataset.p) || /^modOverrides\./.test(el.dataset.p) || el.dataset.p==='cr') refreshMods();
     if(el.dataset.re){
       again();
       if(el.hasAttribute('data-distance-toggle')) R.querySelector('[data-p="'+el.dataset.p+'"]')?.focus({preventScroll:true});
-    }
+    }else refreshSheetStatPreview();
   }
   R.addEventListener('input', function(e){
     if(e.target.id==='npcQ'){ NQ = e.target.value; var ul = R.querySelector('.nlist'); if(ul) ul.innerHTML = listRows(); return; }

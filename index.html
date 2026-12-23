@@ -8,7 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>ДНД — Кампания</title>
-<link rel="stylesheet" href="./css/style.css?v=36">
+<link rel="stylesheet" href="./css/style.css?v=38">
 </head>
 <body class="guest">
 <nav class="top" aria-label="Главная навигация">
@@ -234,6 +234,11 @@
   <div class="encounter-combat-title">
     <h1>Бой</h1><span class="round">Раунд <b id="round">1</b></span>
   </div>
+  <ul class="spell-color-legend gm-only" aria-label="Типы заклинаний">
+    <li><span class="actbadge act-d" aria-hidden="true">Д</span> Действие</li>
+    <li><span class="actbadge act-bd" aria-hidden="true">Б</span> Бонусное действие</li>
+    <li><span class="actbadge act-r" aria-hidden="true">Р</span> Реакция</li>
+  </ul>
   <div class="encounter-combat-tools">
     <button id="prev" class="small">Ход назад</button>
     <button id="next" class="bigY">Следующий ход</button>
@@ -284,8 +289,7 @@
 </div>
 <div class="gm-only a-act"><div id="stat"></div></div>
 <section class="a-all gm-only">
-    <h2 id="npcAddHeading">Добавить НПС</h2>
-    <form id="addForm" class="npc-add-form" aria-labelledby="npcAddHeading">
+    <form id="addForm" class="npc-add-form" aria-label="Добавить НПС">
         <div class="npc-add-source ac">
           <label for="newName">Существо</label>
           <div class="npc-add-search">
@@ -321,20 +325,12 @@
         <button id="npcGroupCancel" type="button">Отмена</button>
       </form>
     </dialog>
-    <div class="npc-stat-list">
-      <h2>Статблоки НПС</h2>
-      <ul class="spell-color-legend" aria-label="Типы заклинаний">
-        <li><span class="actbadge act-d" aria-hidden="true">Д</span> Действие</li>
-        <li><span class="actbadge act-bd" aria-hidden="true">Б</span> Бонусное действие</li>
-        <li><span class="actbadge act-r" aria-hidden="true">Р</span> Реакция</li>
-      </ul>
-      <div id="statAll"></div>
-    </div>
+    <div id="statAll" role="region" aria-label="Статблоки НПС"></div>
 </section>
 </main>
 <div class="absent" id="absent"></div>
 </div>
-<script src="./js/battle.js?v=36"></script>
+<script src="./js/battle.js?v=38"></script>
 <script src="./js/lore.js"></script>
 <script src="./js/articles.js?v=25"></script>
 <script src="./js/map-view.js?v=25"></script>
@@ -351,7 +347,7 @@
 <script src="./js/settings.js?v=34"></script>
 <script src="./js/login.js"></script>
 <script src="./js/player-queue.js?v=36"></script>
-<script src="./js/sheets.js?v=35"></script>
+<script src="./js/sheets.js?v=38"></script>
 <script src="./js/map-data.js?v=25"></script>
 <script src="./js/search.js?v=33"></script>
 <script src="./js/encounters.js?v=28"></script>
