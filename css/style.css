@@ -319,6 +319,13 @@ body.has-mini-fight .view.on{margin-left:220px;width:calc(100% - 220px)}
 .npc-edit-main>.bar:first-child{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 18px}
 .npc-edit-main>.blk:first-of-type{margin-top:0}
 .npc-edit-main .grid{gap:12px}
+.skill-bonuses{margin:14px 0 4px}
+.skill-bonuses h3{margin:0 0 8px;color:var(--muted);font-size:13px;font-weight:600}
+.skill-bonus-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:8px}
+.skill-bonus-grid .skill-bonus{display:grid;grid-template-columns:minmax(0,1fr) 3.5rem;align-items:center;gap:10px;min-width:0;margin:0;padding:6px 8px 6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text)}
+.skill-bonus span{overflow-wrap:anywhere}
+.skill-bonus input{width:100%;min-width:0;padding:5px 6px;text-align:center;font-variant-numeric:tabular-nums;appearance:textfield}
+.skill-bonus input::-webkit-inner-spin-button,.skill-bonus input::-webkit-outer-spin-button{appearance:none}
 .npc-edit-main .sheet-primary-fields{grid-template-columns:repeat(4,minmax(0,170px))}
 .sheet-primary-fields .fld,.sheet-primary-fields input{min-width:0;max-width:100%}
 .sheet-primary-fields label{overflow-wrap:anywhere}

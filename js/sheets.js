@@ -259,7 +259,18 @@ function formHTML(){
   }
   h += '<div class="blk"><b>Характеристики</b><table class="st"><tr><td></td><td>Значение</td><td>Модификатор</td></tr>'+STATS.map(function(s){ return '<tr><td>'+s[1]+'</td><td><input data-p="stats.'+s[0]+'" data-num="1" style="width:80px" value="'+escA((e.stats||{})[s[0]]==null?'':e.stats[s[0]])+'"></td><td>'+'<input data-p="modOverrides.'+s[0]+'" data-num="1" style="width:76px" value="'+escA(statModOf(e,s[0])==null?'':statModOf(e,s[0]))+'">'+'</td></tr>'; }).join('')+'</table></div>';
   h += '<div class="fld"><label>Спасброски</label><div class="chips">'+STATS.map(function(s){ return chip('saves',s[0],s[1],(e.saves||[]).indexOf(s[0])>-1); }).join('')+'</div><div class="grid">'+(e.saves||[]).map(function(k){var st=STATS.filter(function(x){return x[0]===k;})[0];return '<div class="fld"><label>'+(st?st[1]:k)+' — итоговый бонус</label><input data-p="saveOverrides.'+k+'" data-num="1" value="'+escA(saveBonus(e,k)==null?'':saveBonus(e,k))+'"></div>';}).join('')+'</div></div>';
-  h += '<div class="fld"><label>Владение навыками</label><div class="chips">'+SKILLS.map(function(s){ return chip('skills',s[0],esc(s[0]),(e.skills||[]).indexOf(s[0])>-1); }).join('')+'</div><div class="grid">'+(e.skills||[]).map(function(nm){return '<div class="fld"><label>'+esc(nm)+' — итоговый бонус</label><input data-p="skillOverrides.'+escA(nm)+'" data-num="1" value="'+escA(skillBonus(e,nm)==null?'':skillBonus(e,nm))+'"></div>';}).join('')+'</div></div>';
+  var knownSkills=e.skills||[];
+  h += '<div class="fld"><label>Владение навыками</label><div class="chips">'+SKILLS.map(function(skill){
+    return chip('skills',skill[0],esc(skill[0]),knownSkills.includes(skill[0]));
+  }).join('')+'</div>';
+  if(knownSkills.length){
+    h+='<div class="skill-bonuses"><h3>Итоговые бонусы</h3><div class="skill-bonus-grid">'+knownSkills.map(function(name){
+      var bonus=skillBonus(e,name);
+      return '<label class="skill-bonus"><span>'+esc(name)+'</span><input type="number" data-p="skillOverrides.'+escA(name)+
+        '" data-num="1" value="'+escA(bonus??'')+'"></label>';
+    }).join('')+'</div></div>';
+  }
+  h+='</div>';
   h += '<div class="fld"><label>Описание</label><textarea data-p="desc">'+esc(e.desc||'')+'</textarea></div>';
   e.abilities.forEach(function(a,i){
     var P = 'abilities.'+i+'.';
