@@ -11,6 +11,10 @@ var SKILLS = [['Акробатика','лвк'],['Анализ (Расследо
 var LISTS = [['imm','Иммунитет'],['res','Сопротивление'],['vul','Уязвимость'],['lang','Языки']];
 var NPC_DEFENSES=[['vul','Уязвимость'],['res','Сопротивление'],['imm','Иммунитет к урону'],['conditionImmunities','Иммунитет к состояниям']];
 var NPC_SHEET_LISTS=NPC_DEFENSES.concat([['lang','Языки']]);
+var DEFAULT_DAMAGE_TYPES=['Дробящий','Колющий','Рубящий','Кислотой','Холодом','Огнём','Электричеством','Звуком','Ядом','Некротической энергией','Психической энергией','Излучением','Силовым полем'];
+function damageTypeName(value){
+  return typeof value==='string'?value.trim():'';
+}
 var NPC_SPEED_TYPES = [['walk','Передвижение'],['swim','Плавание'],['climb','Лазание'],['fly','Полёт']];
 function npcSpeedLabels(n){
   return NPC_SPEED_TYPES.flatMap(function([key,label]){

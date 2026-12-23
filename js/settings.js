@@ -1,7 +1,11 @@
 var settingsConditionsDraft=null, settingsOrderDraft=null, settingsReady=false, settingsSaved=null, settingsSelectedNpc='', newConditionText='';
-var settingsDistanceDraft=null;
+var settingsListDrafts={};
 var settingsEdits={}, settingsWrites={}, settingsMessages={}, settingsConflicts={};
 var STAT_COLLAPSED_PREFIX='collapsed:';
+var SETTINGS_LIST_EDITORS={
+  distance:{label:'Дистанция',field:'distancePresets',save:'saveDistancePresets',add:'addDistancePreset',addLabel:'Добавить пресет',itemLabel:'Пресет',placeholder:'20/60',hint:DISTANCE_HELP,normalize:normalizeActionDistance,emptyError:DISTANCE_HELP,duplicateError:'Такой пресет уже есть.',success:'Дистанции сохранены.'},
+  damage:{label:'Урон',field:'damageTypes',save:'saveDamageTypes',add:'addDamageType',addLabel:'Добавить тип урона',itemLabel:'Тип урона',placeholder:'Название типа урона',hint:'Подсказки для уязвимости, сопротивления и иммунитета к урону в карточках НПС.',normalize:damageTypeName,emptyError:'Введите название типа урона.',duplicateError:'Такой тип урона уже есть.',success:'Типы урона сохранены.'}
+};
 function settingsPage(){return location.hash.split('/')[0]==='#settings'?(location.hash.split('/')[1]||'').split('?')[0]:'';}
 function readCombatSettings(data){
   data=data||{};
@@ -21,12 +25,13 @@ function readCombatSettings(data){
   return {
     conditions:conditions.map(function(name){return {name:name,description:String(Object.hasOwn(descriptions,name)?descriptions[name]:'')};}),
     statblock:{order:order,collapsed:order.filter(function(key){return collapsed.includes(key);})},
-    distance:Array.isArray(data.distancePresets)?Array.from(new Set(data.distancePresets.map(normalizeActionDistance).filter(Boolean))):DEFAULT_DISTANCE_PRESETS.slice()
+    distance:Array.isArray(data.distancePresets)?Array.from(new Set(data.distancePresets.map(normalizeActionDistance).filter(Boolean))):DEFAULT_DISTANCE_PRESETS.slice(),
+    damage:Array.isArray(data.damageTypes)?Array.from(new Set(data.damageTypes.map(damageTypeName).filter(Boolean))):DEFAULT_DAMAGE_TYPES.slice()
   };
 }
 function settingsValue(settings,kind){return JSON.stringify(settings[kind]);}
 function resetSettingsSession(){
-  settingsReady=false; settingsSaved=null; settingsConditionsDraft=null; settingsOrderDraft=null; settingsDistanceDraft=null;
+  settingsReady=false; settingsSaved=null; settingsConditionsDraft=null; settingsOrderDraft=null; settingsListDrafts={};
   settingsSelectedNpc=''; newConditionText=''; settingsEdits={}; settingsWrites={}; settingsMessages={}; settingsConflicts={};
   var defaults=readCombatSettings(null);
   STATE_LIST=defaults.conditions.map(function(row){return row.name;});
@@ -46,10 +51,13 @@ function acceptCombatSettings(doc){
   applyStatblockSettings(next.statblock);
   if(!settingsEdits.conditions) settingsConditionsDraft=next.conditions.map(function(row){return Object.assign({},row);});
   if(!settingsEdits.statblock) settingsOrderDraft=next.statblock;
-  if(!settingsEdits.distance) settingsDistanceDraft=next.distance.slice();
-  if(isGM() && (!before || settingsValue(before,'conditions')!==settingsValue(next,'conditions'))) refreshConditionImmunities();
+  Object.keys(SETTINGS_LIST_EDITORS).forEach(function(kind){
+    if(!settingsEdits[kind]) settingsListDrafts[kind]=next[kind].slice();
+  });
+  if(isGM() && (!before || settingsValue(before,'conditions')!==settingsValue(next,'conditions'))) refreshDefenseSuggestions('condition');
+  if(isGM() && (!before || settingsValue(before,'damage')!==settingsValue(next,'damage'))) refreshDefenseSuggestions('damage');
   if(isGM() && (!before || settingsValue(before,'distance')!==settingsValue(next,'distance'))) refreshNpcDistancePresets();
-  if(isGM() && (page==='conditions'||page==='statblock'||page==='distance') && !settingsEdits[page] &&
+  if(isGM() && (page==='conditions'||page==='statblock'||Object.hasOwn(SETTINGS_LIST_EDITORS,page)) && !settingsEdits[page] &&
     (!before || settingsValue(before,page)!==settingsValue(next,page))) renderSettings();
 }
 function markSettingsEdit(kind){
@@ -62,7 +70,7 @@ function showSettingsMessage(kind,message){
   if(settingsPage()===kind && $('settingsMsg')) $('settingsMsg').textContent=message;
 }
 function updateSettingsButtons(kind){
-  var button=$({conditions:'saveConditions',statblock:'saveStatOrder',distance:'saveDistancePresets'}[kind]);
+  var button=$(SETTINGS_LIST_EDITORS[kind]?.save||{conditions:'saveConditions',statblock:'saveStatOrder'}[kind]);
   if(button) button.disabled=!!settingsWrites[kind];
   if($('settingsMsg')) $('settingsMsg').textContent=settingsMessages[kind]||'';
   var reload=$('reloadSettingsDraft');
@@ -74,7 +82,7 @@ function updateSettingsButtons(kind){
     if(kind==='conditions'){
       settingsConditionsDraft=settingsSaved.conditions.map(function(row){return Object.assign({},row);});
       newConditionText='';
-    }else if(kind==='distance') settingsDistanceDraft=settingsSaved.distance.slice();
+    }else if(Object.hasOwn(SETTINGS_LIST_EDITORS,kind)) settingsListDrafts[kind]=settingsSaved[kind].slice();
     else settingsOrderDraft=settingsSaved.statblock;
     renderSettings();
   };
@@ -112,10 +120,11 @@ function saveCombatSettings(kind,patch,success){
     if(settingsValue(settingsSaved,kind)===edit.base) settingsSaved[kind]=proposed[kind];
     if(kind==='statblock') applyStatblockSettings(settingsSaved.statblock);
     if(kind==='distance') refreshNpcDistancePresets();
+    if(kind==='damage') refreshDefenseSuggestions('damage');
     if(edit.version===version){
       delete settingsEdits[kind];
       if(kind==='conditions') settingsConditionsDraft=settingsSaved.conditions.map(function(row){return Object.assign({},row);});
-      else if(kind==='distance') settingsDistanceDraft=settingsSaved.distance.slice();
+      else if(Object.hasOwn(SETTINGS_LIST_EDITORS,kind)) settingsListDrafts[kind]=settingsSaved[kind].slice();
       else settingsOrderDraft=settingsSaved.statblock;
     }else edit.base=settingsValue(proposed,kind);
     showSettingsMessage(kind,success);
@@ -198,57 +207,60 @@ function bindStatOrderControls(list){
     dragged='';
   });
 }
-function renderDistanceSettings(R){
-  R.innerHTML='<div class="bar"><a class="btn" href="#settings">← Настройки</a><h1>Дистанция</h1><button id="saveDistancePresets" type="button" class="bigY">Сохранить</button></div>'+
-    '<div class="blk distance-settings"><p class="note">'+DISTANCE_HELP+'</p><div id="distancePresetList">'+
-    settingsDistanceDraft.map(function(preset,i){
-      return '<div class="distance-preset-row"><input data-distance-index="'+i+'" aria-label="Пресет '+(i+1)+'" placeholder="20/60" value="'+escA(preset)+'">'+
-        '<button type="button" class="small" data-distance-remove="'+i+'" aria-label="Удалить пресет '+(i+1)+'">Удалить</button></div>';
+function renderListSettings(R,kind){
+  var editor=SETTINGS_LIST_EDITORS[kind], draft=settingsListDrafts[kind];
+  var itemAttr='data-'+kind+'-index', removeAttr='data-'+kind+'-remove';
+  function rowInput(index){return R.querySelector('['+itemAttr+'="'+index+'"]');}
+  R.innerHTML='<div class="bar"><a class="btn" href="#settings">← Настройки</a><h1>'+editor.label+'</h1><button id="'+editor.save+'" type="button" class="bigY">Сохранить</button></div>'+
+    '<div class="blk settings-list"><p class="note">'+editor.hint+'</p><div>'+
+    draft.map(function(item,i){
+      return '<div class="settings-list-row"><input '+itemAttr+'="'+i+'" aria-label="'+editor.itemLabel+' '+(i+1)+'" placeholder="'+editor.placeholder+'" value="'+escA(item)+'">'+
+        '<button type="button" class="small" '+removeAttr+'="'+i+'" aria-label="Удалить '+editor.itemLabel.toLowerCase()+' '+(i+1)+'">Удалить</button></div>';
     }).join('')+'</div>'+
-    '<button id="addDistancePreset" type="button" class="small">Добавить пресет</button>'+
+    '<button id="'+editor.add+'" type="button" class="small">'+editor.addLabel+'</button>'+
     '<p class="note" id="settingsMsg" role="status"></p><button id="reloadSettingsDraft" type="button" hidden>Загрузить сохранённое</button></div>';
-  R.querySelectorAll('[data-distance-index]').forEach(function(input){
+  R.querySelectorAll('['+itemAttr+']').forEach(function(input){
     input.oninput=function(){
-      markSettingsEdit('distance');
-      settingsDistanceDraft[+input.dataset.distanceIndex]=input.value;
+      markSettingsEdit(kind);
+      draft[+input.getAttribute(itemAttr)]=input.value;
     };
   });
-  R.querySelectorAll('[data-distance-remove]').forEach(function(button){
+  R.querySelectorAll('['+removeAttr+']').forEach(function(button){
     button.onclick=function(){
-      var index=+button.dataset.distanceRemove;
-      markSettingsEdit('distance');
-      settingsDistanceDraft.splice(index,1);
-      renderDistanceSettings(R);
-      var next=R.querySelector('[data-distance-index="'+Math.min(index,settingsDistanceDraft.length-1)+'"]');
-      (next||$('addDistancePreset')).focus();
+      var index=+button.getAttribute(removeAttr);
+      markSettingsEdit(kind);
+      draft.splice(index,1);
+      renderListSettings(R,kind);
+      (rowInput(Math.min(index,draft.length-1))||$(editor.add)).focus();
     };
   });
-  $('addDistancePreset').onclick=function(){
-    markSettingsEdit('distance');
-    settingsDistanceDraft.push('');
-    renderDistanceSettings(R);
-    R.querySelector('[data-distance-index="'+(settingsDistanceDraft.length-1)+'"]').focus();
+  $(editor.add).onclick=function(){
+    markSettingsEdit(kind);
+    draft.push('');
+    renderListSettings(R,kind);
+    rowInput(draft.length-1).focus();
   };
-  $('saveDistancePresets').onclick=function(){
-    var presets=settingsDistanceDraft.map(normalizeActionDistance);
-    var invalid=presets.findIndex(function(preset,i){return !preset || presets.indexOf(preset)!==i;});
+  $(editor.save).onclick=function(){
+    var items=draft.map(editor.normalize);
+    var names=items.map(function(item){return item.toLocaleLowerCase('ru');});
+    var invalid=names.findIndex(function(name,i){return !name || names.indexOf(name)!==i;});
     if(invalid>=0){
-      showSettingsMessage('distance',presets[invalid]?'Такой пресет уже есть.':DISTANCE_HELP);
-      R.querySelector('[data-distance-index="'+invalid+'"]').focus();
+      showSettingsMessage(kind,names[invalid]?editor.duplicateError:editor.emptyError);
+      rowInput(invalid).focus();
       return;
     }
-    saveCombatSettings('distance',{distancePresets:presets},'Дистанции сохранены.');
+    saveCombatSettings(kind,{[editor.field]:items},editor.success);
   };
-  updateSettingsButtons('distance');
+  updateSettingsButtons(kind);
 }
 function renderSettings(){
   var R=$('settingsRoot');if(!R)return;if(!isGM()){R.innerHTML='<h1>Только для мастера</h1>';return;}
   var page=settingsPage();
-  if(page && !['conditions','statblock','calendar','distance'].includes(page)){location.hash='#settings';return;}
+  if(page && !['conditions','statblock','calendar'].includes(page) && !Object.hasOwn(SETTINGS_LIST_EDITORS,page)){location.hash='#settings';return;}
   if(page==='calendar'){renderCalendarSettings(R);return;}
   if(page && !settingsReady){R.innerHTML='<p class="note" role="status">Загрузка настроек…</p>';return;}
-  if(page==='distance'){renderDistanceSettings(R);return;}
-  if(!page){R.innerHTML='<h1>Настройки</h1><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px"><a class="blk" href="#settings/conditions" style="display:block;color:var(--text);text-decoration:none"><h2>Состояния</h2><p class="note">Список доступных состояний и подсказок для боя</p></a><a class="blk" href="#settings/statblock" style="display:block;color:var(--text);text-decoration:none"><h2>Шаблон статблока</h2><p class="note">Порядок блоков и предпросмотр статблока NPC</p></a><a class="blk" href="#settings/distance" style="display:block;color:var(--text);text-decoration:none"><h2>Дистанция</h2><p class="note">Пресеты для действий НПС</p></a><a class="blk" href="#settings/calendar" style="display:block;color:var(--text);text-decoration:none"><h2>Календарь</h2><p class="note">Високосные годы по имперскому календарю</p></a></div>';return;}
+  if(Object.hasOwn(SETTINGS_LIST_EDITORS,page)){renderListSettings(R,page);return;}
+  if(!page){R.innerHTML='<h1>Настройки</h1><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px"><a class="blk" href="#settings/conditions" style="display:block;color:var(--text);text-decoration:none"><h2>Состояния</h2><p class="note">Список доступных состояний и подсказок для боя</p></a><a class="blk" href="#settings/statblock" style="display:block;color:var(--text);text-decoration:none"><h2>Шаблон статблока</h2><p class="note">Порядок блоков и предпросмотр статблока NPC</p></a><a class="blk" href="#settings/distance" style="display:block;color:var(--text);text-decoration:none"><h2>Дистанция</h2><p class="note">Пресеты для действий НПС</p></a><a class="blk" href="#settings/damage" style="display:block;color:var(--text);text-decoration:none"><h2>Урон</h2><p class="note">Типы урона для карточек НПС</p></a><a class="blk" href="#settings/calendar" style="display:block;color:var(--text);text-decoration:none"><h2>Календарь</h2><p class="note">Високосные годы по имперскому календарю</p></a></div>';return;}
   var labels={header:'Имя и портрет',hp:'ХП',ministats:'КД / БМ / П. вним. / маг. параметры',speed:'Скорость',saves:'Спасброски',skills:'Навыки',actions:'Способности и атаки',legendary:'Легендарные действия',spells:'Ячейки заклинаний',defenses:'Иммунитеты / сопротивления / уязвимости'};
   if(page==='conditions'){
     R.innerHTML='<div class="bar"><a class="btn" href="#settings">← Настройки</a><h1>Состояния</h1><spacer></spacer><button class="bigY" id="saveConditions">Сохранить</button></div><div class="blk"><p class="note">Список подсказок при добавлении состояний в бою. Пользовательские состояния можно вводить вручную.</p><div id="conditionSettingsList">'+settingsConditionsDraft.map(function(row,i){return '<div class="blk" style="margin:8px 0"><div class="bar"><input data-condition-index="'+i+'" value="'+escA(row.name)+'" style="flex:1"><button class="small" data-remove-condition="'+i+'">×</button></div><label>Краткое описание (автоматически подставляется в заметку)</label><textarea data-condition-desc="'+i+'" rows="2" style="min-height:48px">'+esc(row.description)+'</textarea></div>';}).join('')+'</div><div class="bar" style="margin-top:10px"><input id="newCondition" placeholder="Новое состояние"><button id="addCondition" class="bigY">Добавить</button></div><p class="note" id="settingsMsg" role="status"></p><button id="reloadSettingsDraft" type="button" hidden>Загрузить сохранённое</button></div>';

@@ -125,7 +125,7 @@ service cloud.firestore {
       );
       allow update: if isGM() && (
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'conditions', 'conditionDescriptions', 'statOrder', 'distancePresets'
+          'conditions', 'conditionDescriptions', 'statOrder', 'distancePresets', 'damageTypes'
         ])
         || (resource.data.get('stateVersion', 0) == 0
             && request.resource.data.get('stateVersion', 0) == 0)

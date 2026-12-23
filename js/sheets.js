@@ -46,13 +46,13 @@ function openSheetEditor(root, parts, source){
     setupAC(input,$(input.getAttribute('aria-controls')),function(){return settingsSaved?.distance||DEFAULT_DISTANCE_PRESETS;},
       null,null,{inline:true,showAllOnFocus:true});
   });
-  var conditionInput=$('npcConditionImmunity');
-  if(HK==='npc' && conditionInput){
-    setupAC(conditionInput,$('npcConditionImmunityList'),function(){
-      var selected=ed.conditionImmunities||[];
-      return settingsReady?STATE_LIST.filter(function(state){return !hasConditionImmunity(selected,state);}):[];
-    },null,null,{inline:true,showAllOnFocus:true,onPick:function(){addSheetTag(root,conditionInput);}});
-  }
+  root.querySelectorAll('[data-defense-suggestions]').forEach(function(input){
+    setupAC(input,$(input.getAttribute('aria-controls')),function(){
+      var selected=ed[input.dataset.add]||[];
+      var suggestions=input.dataset.defenseSuggestions==='condition'?(settingsReady?STATE_LIST:[]):(settingsSaved?.damage||DEFAULT_DAMAGE_TYPES);
+      return suggestions.filter(function(name){return !hasDefenseValue(selected,name);});
+    },null,null,{inline:true,showAllOnFocus:true,onPick:function(){addSheetTag(root,input);}});
+  });
   root.querySelectorAll('[data-add]').forEach(function(input){
     input.value = draft.addInputs[input.dataset.add]||'';
   });
@@ -205,13 +205,13 @@ function rechargeFields(path,action){
       return chip(path+'rcv',value,value,(action.rcv||[]).some(function(saved){return Number(saved)===value;}));
     }).join('')+'</div>':'')+'</div>';
 }
-function hasConditionImmunity(list,value){
+function hasDefenseValue(list,value){
   var name=value.toLocaleLowerCase('ru');
   return list.some(function(item){return String(item).toLocaleLowerCase('ru')===name;});
 }
-function refreshConditionImmunities(){
-  var input=$('npcConditionImmunity');
-  if(input && input===document.activeElement && input.getAttribute('aria-expanded')==='true'){
+function refreshDefenseSuggestions(kind){
+  var input=document.activeElement;
+  if(input?.dataset.defenseSuggestions===kind && input.getAttribute('aria-expanded')==='true'){
     input.dispatchEvent(new Event('input'));
   }
 }
@@ -219,7 +219,7 @@ function addSheetTag(root,input){
   var draft=activeSheetDraft, key=input.dataset.add, value=input.value.trim();
   if(!draft || draft.pending || location.hash!==draft.path || !key || !value) return;
   var list=ed[key]||(ed[key]=[]);
-  if(key!=='conditionImmunities' || !hasConditionImmunity(list,value)) list.push(value);
+  if(!input.dataset.defenseSuggestions || !hasDefenseValue(list,value)) list.push(value);
   delete draft.addInputs[key];
   draft.dirty=true;
   renderNpc();
@@ -281,12 +281,14 @@ function formHTML(){
   h += '<button data-a="addLa">Добавить легендарное действие</button></div>';
   var editorLists=HK==='npc'?NPC_SHEET_LISTS:LISTS;
   editorLists.forEach(function([key,label]){
-    var condition=key==='conditionImmunities';
-    h += '<div class="fld"><label'+(condition?' for="npcConditionImmunity"':'')+'>'+label+'</label><div class="chips">'+
+    var suggestions=HK==='npc' && key!=='lang';
+    var kind=key==='conditionImmunities'?'condition':'damage';
+    var inputId=kind==='condition'?'npcConditionImmunity':'npcDamage-'+key, listId=inputId+'List';
+    h += '<div class="fld"><label'+(suggestions?' for="'+inputId+'"':'')+'>'+label+'</label><div class="chips">'+
       (e[key]||[]).map(function(t,i){return '<span class="tag">'+esc(t)+' <button style="all:unset;cursor:pointer;color:var(--muted)" data-a="rmTag" data-k="'+key+'" data-i="'+i+'">×</button></span>';}).join('')+'</div>';
     var input='<input data-add="'+key+'" placeholder="Впишите и нажмите Enter"'+
-      (condition?' id="npcConditionImmunity" role="combobox" aria-autocomplete="list" aria-controls="npcConditionImmunityList" aria-expanded="false" autocomplete="off"':'')+'>';
-    h += (condition?'<div class="condition-immunity-input">'+input+'<ul class="aclist condition-immunity-list" id="npcConditionImmunityList" role="listbox" aria-label="Состояния из настроек" hidden></ul></div>':input)+'</div>';
+      (suggestions?' id="'+inputId+'" data-defense-suggestions="'+kind+'" role="combobox" aria-autocomplete="list" aria-controls="'+listId+'" aria-expanded="false" autocomplete="off"':'')+'>';
+    h += (suggestions?'<div class="npc-defense-input">'+input+'<ul class="aclist npc-defense-list" id="'+listId+'" role="listbox" aria-label="'+(kind==='condition'?'Состояния из настроек':'Типы урона из настроек')+'" hidden></ul></div>':input)+'</div>';
   });
   h += '</div><aside class="npc-edit-preview"><section class="blk npc-live-preview"><h2 style="margin-top:0">Предпросмотр боевого статблока</h2><p class="note">Так этот блок будет выглядеть на вкладке «Бой».</p><div id="npcStatPreview"><p class="note">Предпросмотр появится после загрузки формы.</p></div></section></aside></div>';
   return h;
