@@ -160,6 +160,8 @@ body.guest .gm-only{display:none}body.guest .row.npc .tags{display:none}body.gue
 body.guest main{grid-template-columns:1fr}
 .extra{grid-column:1 / 3;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:14px;color:var(--muted)}
 .extra b{color:var(--text)}.extra input{width:72px;padding:4px 8px}
+.npc-hp-adjustments{display:inline-flex;gap:8px;white-space:nowrap}
+.npc-hp-adjustments input{width:48px}
 .slot.used{background:var(--brass)}#stat .slot{cursor:pointer}
 .lcol{display:flex;flex-direction:column;gap:20px;min-width:0}
 #v-tracker>.encounter-combat-header{position:sticky;top:var(--combat-nav-height,62px);z-index:20;background:var(--bg)}
@@ -179,6 +181,17 @@ body.guest main{grid-template-columns:1fr}
 .bigstats.has-speed > div{min-width:0;max-width:none}
 .sheet-speed ul{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 10px;margin:2px 0 0;padding:0;list-style:none;color:var(--brass);font-size:14px;font-weight:700}
 .stat-speed{margin:8px 0}
+.combat-stat-heading{display:flex;justify-content:flex-end;align-items:flex-start;gap:8px}
+.combat-stat-heading>div{flex:1;min-width:0}
+.combat-reaction{display:inline-flex;align-items:center;gap:4px;min-height:24px;margin:0;cursor:pointer}
+.combat-reaction .actbadge,.combat-reaction input{margin:0}
+.combat-reaction input{width:16px;height:16px;accent-color:var(--brass);cursor:pointer}
+.ministats.combat-ministats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) repeat(3,minmax(0,1.35fr));gap:4px}
+.combat-ministats>div{display:flex;flex-direction:column;justify-content:space-between;gap:2px;min-width:0;padding:3px 2px}
+.combat-ministats span{letter-spacing:0;overflow-wrap:anywhere}
+.combat-ministats input{width:100%;min-width:0;padding:0 2px;text-align:center;font-size:15px;font-weight:700;color:var(--pc);appearance:textfield}
+.combat-ministats input::-webkit-inner-spin-button,.combat-ministats input::-webkit-outer-spin-button{appearance:none}
+.combat-ministats+.hpbar{background:var(--panel)}
 table.combat-ability-scores{width:100%;table-layout:fixed;margin:8px 0;font-size:12px;text-align:center;background:var(--panel);border-radius:8px}
 table.combat-ability-scores :is(th,td){padding:3px 1px;overflow-wrap:anywhere}
 .combat-ability-scores th{color:var(--muted)}

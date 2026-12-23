@@ -1,6 +1,6 @@
 var KEY = 'dnd-initiative-v1';
 var encounterReserve=[];
-var NPC_LOCAL_FIELDS=['hp','tags','a','s','l','lock'];
+var NPC_LOCAL_FIELDS=['hp','tags','a','s','l','lock','reaction'];
 function npcLocalPrefix(fightId){return KEY+'-npc:'+encodeURIComponent(fightId)+':';}
 function npcLocalKey(fightId,id,field){return npcLocalPrefix(fightId)+encodeURIComponent(id)+':'+field;}
 function readNpcLocalFields(creature,fightId){
@@ -156,7 +156,7 @@ function extraHTML(c){
   var N=npcOf(c); if(!N && !c.encounter) return '';
   var mx=npcMaxHp(c,N);
   var cd = (N?.abilities||[]).filter(function(a){ return a.rc && (a.rcv||[]).length; }).map(function(a){ return '<span class="tag has-note"><span class="tt">'+esc(a.name||'Способность')+'</span><span class="tn">перезарядка '+a.rcv.join(', ')+'</span></span>'; }).join('');
-  return '<div class="extra">КД <b>'+esc(N?.ac||'—')+'</b><span>ХП <input type="number" data-hpid="'+c.id+'" data-act="hp" value="'+(c.hp==null?'':c.hp)+'"> / <b>'+(mx==null?'—':mx)+'</b></span><span>Урон <input type="number" data-act="dmg" placeholder="0"></span>'+cd+'</div>';
+  return '<div class="extra">КД <b>'+esc(N?.ac||'—')+'</b><span>ХП <input type="number" data-hpid="'+c.id+'" data-act="hp" value="'+(c.hp==null?'':c.hp)+'"> / <b>'+(mx==null?'—':mx)+'</b></span><span class="npc-hp-adjustments"><span>Урон <input type="number" data-act="dmg" aria-label="Урон" placeholder="0"></span><span>Лечение <input type="number" data-act="heal" aria-label="Лечение" placeholder="0"></span></span>'+cd+'</div>';
 }
 function hpPct(cur,mx){ if(!mx || cur===''||cur==null||isNaN(cur)) return 0; return Math.max(0,Math.min(100,Math.round(cur/mx*100))); }
 function hpColor(p){ return p>50 ? 'var(--pc)' : p>25 ? 'var(--brass)' : 'var(--npc)'; }
@@ -164,17 +164,27 @@ function spellInfo(N){ var parts=[]; if(N.showSpellInfo || N.mage){ if(N.dc!==''
 function statHTML(c,N,previewNpc,layout){
   var u=c.used||(c.used={}), mx=npcMaxHp(c,N);
   if(!u.a)u.a={}; if(!u.s)u.s={}; if(!u.l)u.l={};
-  var avatar=N.tokenImage||N.image||'', blocks={};
+  var avatar=N.tokenImage||N.image||'', blocks={}, combatNpc=!c.pc && !!c.npcId;
   var sourceName=(!c.pc && c.npcId && N.name) || c.name;
   var fightName=sourceName!==c.name?'<div class="stat-fight-name">'+esc(c.name)+'</div>':'';
   blocks.header=fightName+'<a class="stat-sheet-link" href="#'+(c.pc?'pcs':'npc')+'/'+N.id+'" target="_blank" rel="noopener" title="Открыть лист персонажа">'+(avatar?'<img class="npc-mini" src="'+escA(avatar)+'" alt="">':'')+'<span>'+esc(sourceName)+'</span></a>';
-  var healing=!c.pc && (c.npcId || previewNpc)
-    ?'<div class="hpcell heal"><span>Лечение</span><input type="number" data-act="heal" aria-label="Лечение" placeholder="0"'+(previewNpc?' readonly':'')+'></div>':'';
-  blocks.hp='<div class="hpbox'+(healing?' with-healing':'')+'"><div class="hpcell"><span>Max ХП</span><b>'+(mx==null?'—':mx)+'</b></div><div class="hpcell cur"><span>Текущие ХП</span><input type="number" data-hpid="'+c.id+'" data-act="hp" value="'+(c.hp==null?'':c.hp)+'"></div><div class="hpcell dmg"><span>Урон</span><input class="damage" type="number" data-act="dmg" placeholder="0"></div>'+healing+'<div class="hpbar"><i data-hpbar="'+c.id+'" style="width:'+hpPct(c.hp,mx)+'%;background:'+hpColor(hpPct(c.hp,mx))+'"></i></div></div>';
-  var mini='<div class="ministats"><div><span>КД</span><b>'+esc(N.ac||'—')+'</b></div><div><span>БМ</span><b>'+dashS(N.cr)+'</b></div><div><span>П. вним.</span><b>'+dashS(passiveOf(N))+'</b></div>';
-  if(!N.mage&&spellInfo(N)) mini+='<div><span>СЛ закл.</span><b>'+dashS(N.dc)+'</b></div><div><span>Атака закл.</span><b>'+dashS(N.spellAtk)+'</b></div>';
-  blocks.ministats=mini+'</div>';
-  if(!c.pc && c.npcId){
+  var hpInput='<input type="number" data-hpid="'+c.id+'" data-act="hp"'+(combatNpc?' aria-label="Текущие ХП"':'')+' value="'+(c.hp==null?'':c.hp)+'">';
+  var hpBar='<div class="hpbar"><i data-hpbar="'+c.id+'" style="width:'+hpPct(c.hp,mx)+'%;background:'+hpColor(hpPct(c.hp,mx))+'"></i></div>';
+  var maxHp=mx==null?'—':mx;
+  if(!combatNpc){
+    var healing=!c.pc && previewNpc
+      ?'<div class="hpcell heal"><span>Лечение</span><input type="number" data-act="heal" aria-label="Лечение" placeholder="0" readonly></div>':'';
+    blocks.hp='<div class="hpbox'+(healing?' with-healing':'')+'"><div class="hpcell"><span>Max ХП</span><b>'+maxHp+'</b></div><div class="hpcell cur"><span>Текущие ХП</span>'+hpInput+'</div><div class="hpcell dmg"><span>Урон</span><input class="damage" type="number" data-act="dmg" placeholder="0"></div>'+healing+hpBar+'</div>';
+  }
+  var mini='<div class="ministats'+(combatNpc?' combat-ministats':'')+'"><div><span>КД</span><b>'+esc(N.ac||'—')+'</b></div><div><span>БМ</span><b>'+dashS(N.cr)+'</b></div><div><span>П. вним.</span><b>'+dashS(passiveOf(N))+'</b></div>';
+  var spellStats=!N.mage&&spellInfo(N)?'<div><span>СЛ закл.</span><b>'+dashS(N.dc)+'</b></div><div><span>Атака закл.</span><b>'+dashS(N.spellAtk)+'</b></div>':'';
+  if(combatNpc){
+    mini+='<div><span>Макс ХП</span><b>'+maxHp+'</b></div><div><span>Текущие ХП</span>'+hpInput+'</div></div>'+hpBar;
+    blocks.ministats=mini+(spellStats?'<div class="ministats">'+spellStats+'</div>':'');
+  }else{
+    blocks.ministats=mini+spellStats+'</div>';
+  }
+  if(combatNpc){
     var stats=N.stats||{};
     var modifiers=STATS.map(function(s){return statModOf(N,s[0]);});
     if(STATS.some(function(s,i){return (stats[s[0]]!=null && stats[s[0]]!=='') || modifiers[i]!=null;})){
@@ -226,6 +236,14 @@ function statHTML(c,N,previewNpc,layout){
   blocks.defenses=def;
   var order=layout?.order||STAT_ORDER, collapsed=layout?.collapsed||[], hidden='';
   var h='<div class="blk" data-id="'+c.id+'">';
+  if(combatNpc){
+    var reaction='<label class="combat-reaction" title="Реакция потрачена"><span class="actbadge act-r" aria-hidden="true">R</span><input type="checkbox" data-act="reaction" aria-label="Реакция потрачена"'+(u.reaction?.spent?' checked':'')+'></label>';
+    if(order.find(function(key){return blocks[key] && !collapsed.includes(key);})==='header'){
+      blocks.header='<div class="combat-stat-heading"><div>'+blocks.header+'</div>'+reaction+'</div>';
+    }else{
+      h+='<div class="combat-stat-heading">'+reaction+'</div>';
+    }
+  }
   order.forEach(function(key){
     if(!blocks[key]) return;
     if(collapsed.includes(key)) hidden+=blocks[key];
@@ -341,14 +359,29 @@ function onTrkKey(e){
   if(c.hp==='' || c.hp==null) return;
   var mx=npcMaxHp(c,npcOf(c));
   if(act==='heal' && mx==null) return;
-  var v=act==='heal'?Math.max(c.hp,Math.min(mx,c.hp+amount)):Math.max(0,c.hp-amount);
+  var v=act==='heal'?Math.max(c.hp,Math.min(mx,Number(c.hp)+amount)):Math.max(0,c.hp-amount);
   if(act==='dmg' && mx!=null) v=Math.min(mx,v);
   t.value='';
   setHp(c,v,null,act==='dmg'?amount:0);
 }
 $('list').addEventListener('input', onTrkInput);
 $('list').addEventListener('change', onHpChange);
-$('stat').addEventListener('change', onHpChange);
+function onStatChange(e){
+  var t=e.target;
+  if(t.dataset.act!=='reaction'){onHpChange(e);return;}
+  var box=t.closest('[data-id]'), c=box&&find(box.dataset.id);
+  if(!isGM() || !c || c.pc || !c.npcId) return;
+  readNpcLocalFields(c,S.fightId);
+  var u=c.used||(c.used={});
+  if(!canEditSharedCombat()){t.checked=!!u.reaction?.spent;return;}
+  var current=S.creatures.findIndex(function(row){return row.id===S.turn;});
+  // An ongoing fight saved before this tracker has no record of whose turn already began.
+  var lastRound=u.reaction?.round??(S.creatures.indexOf(c)<=current?S.round:0);
+  u.reaction={round:lastRound,spent:t.checked};
+  saveNpcLocalField(c,'reaction');
+  saveCombatChange();
+}
+$('stat').addEventListener('change', onStatChange);
 $('list').addEventListener('keydown', onTrkKey);
 $('stat').addEventListener('keydown', onTrkKey);
 function onSlot(e){
@@ -371,7 +404,7 @@ function onSlot(e){
 }
 $('stat').addEventListener('click', onSlot);
 $('statAll').addEventListener('click', onSlot);
-$('statAll').addEventListener('change', onHpChange);
+$('statAll').addEventListener('change', onStatChange);
 $('statAll').addEventListener('keydown', onTrkKey);
 $('absent').addEventListener('click', function(e){
   if(!isGM() || !canEditSharedCombat()) return;
@@ -410,7 +443,15 @@ $('list').addEventListener('click', function(e){
 
 function startOfTurn(id){
   var c=find(id);
-  if(c && c.used){c.used.l={};saveNpcLocalField(c,'l');}
+  if(!c) return;
+  readNpcLocalFields(c,S.fightId);
+  if(c.used){c.used.l={};saveNpcLocalField(c,'l');}
+  if(c.pc || !c.npcId) return;
+  var u=c.used||(c.used={});
+  // Returning to a turn through the navigation controls does not start it again.
+  if((u.reaction?.round??0)>=S.round) return;
+  u.reaction={round:S.round,spent:false};
+  saveNpcLocalField(c,'reaction');
 }
 function resetRoundTrackers(){
   S.creatures.forEach(function(c){
