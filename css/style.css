@@ -162,7 +162,8 @@ body.guest main{grid-template-columns:1fr}
 .extra b{color:var(--text)}.extra input{width:72px;padding:4px 8px}
 .slot.used{background:var(--brass)}#stat .slot{cursor:pointer}
 .lcol{display:flex;flex-direction:column;gap:20px;min-width:0}
-.a-act,.a-all{position:sticky;top:calc(var(--combat-nav-height,62px) + 12px);min-width:0;height:calc(100vh - var(--combat-panel-insets,234px));height:calc(100dvh - var(--combat-panel-insets,234px))}
+#v-tracker>.encounter-combat-header{position:sticky;top:var(--combat-nav-height,62px);z-index:20;background:var(--bg)}
+.a-act,.a-all{position:sticky;top:calc(var(--combat-nav-height,62px) + var(--combat-header-height,73px) + 12px);min-width:0;height:calc(100vh - var(--combat-panel-insets,234px));height:calc(100dvh - var(--combat-panel-insets,234px))}
 .a-act{overflow:hidden}
 .a-act #stat{height:100%;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scrollbar-gutter:stable;padding:0 8px 12px 0;scrollbar-width:auto;scrollbar-color:var(--brass) var(--panel2)}.a-act #stat::-webkit-scrollbar{width:12px;display:block}.a-act #stat::-webkit-scrollbar-track{background:var(--panel2);border-radius:8px}.a-act #stat::-webkit-scrollbar-thumb{background:var(--brass);border:2px solid var(--panel2);border-radius:8px}.a-act #stat::-webkit-scrollbar-thumb:hover{background:#f0bd70}
 .a-all{overflow:auto;overscroll-behavior-y:contain}

@@ -248,6 +248,7 @@ function renderStat(){
     var insets=main.getBoundingClientRect().top+window.scrollY+parseFloat(padding.paddingTop)+parseFloat(padding.paddingBottom);
     tracker.style.setProperty('--combat-panel-insets',insets+'px');
     tracker.style.setProperty('--combat-nav-height',nav.getBoundingClientRect().height+'px');
+    tracker.style.setProperty('--combat-header-height',header.getBoundingClientRect().height+'px');
   });
   [nav,header,status].forEach(function(element){observer.observe(element,{box:'border-box'});});
 })();
