@@ -224,11 +224,11 @@ function statHTML(c,N,previewNpc,layout){
     (N.lactions||[]).forEach(function(a,i){var cost=+a.cost||1,dis=leftL<cost;la+='<button type="button" class="la-act'+(dis?' dis':'')+'" data-la="'+i+'" title="'+(dis?'Не хватает очков':'Применить: −'+cost+' ОЛД')+'"><span class="cost">−'+cost+'</span><b>'+esc(a.name||'Действие')+'</b>'+(a.note?'<span class="note">'+esc(a.note)+'</span>':'')+'</button>';});
   }
   blocks.legendary=la;
-  var spell='';
+  var spell='', showSpellAction=isGM() && (combatNpc || previewNpc);
   if(N.mage){
     var rows='';
-    for(var l=1;l<=9;l++){var cnt=(N.slots||{})[l]||0;if(!cnt)continue;var us=u.s[l]||0,cl='';for(var k=0;k<cnt;k++)cl+='<span class="slot'+(k<us?' used':'')+'" data-su="s" data-i="'+l+'" data-k="'+k+'"></span>';var sp=spellLinks((N.spells||{})[l]);rows+='<tr><td>'+l+'</td><td>'+cl+(sp?'<div class="spl">'+sp+'</div>':'')+'</td></tr>';}
-    var cz=spellLinks((N.spells||{})[0]);if(cz)rows='<tr><td>Заг.</td><td><div class="spl">'+cz+'</div></td></tr>'+rows;
+    for(var l=1;l<=9;l++){var cnt=(N.slots||{})[l]||0;if(!cnt)continue;var us=u.s[l]||0,cl='';for(var k=0;k<cnt;k++)cl+='<span class="slot'+(k<us?' used':'')+'" data-su="s" data-i="'+l+'" data-k="'+k+'"></span>';var sp=spellLinks((N.spells||{})[l],showSpellAction);rows+='<tr><td>'+l+'</td><td>'+cl+(sp?'<div class="spl">'+sp+'</div>':'')+'</td></tr>';}
+    var cz=spellLinks((N.spells||{})[0],showSpellAction);if(cz)rows='<tr><td>Заг.</td><td><div class="spl">'+cz+'</div></td></tr>'+rows;
     if(rows||spellInfo(N))spell='<hr class="sep"><div class="spellblock"><div class="spellhead"><b>Ячейки заклинаний</b>'+(spellInfo(N)?'<div class="spellparams">'+spellInfo(N)+'</div>':'')+'</div>'+(rows?'<table class="st">'+rows+'</table>':'')+'</div>';
   }else if(spellInfo(N))spell='<div class="spellblock spellblock-small"><div class="spellparams">'+spellInfo(N)+'</div></div>';
   blocks.spells=N.mage?spell:'';

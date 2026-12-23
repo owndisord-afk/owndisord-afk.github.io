@@ -12,6 +12,11 @@ function openSheetEditor(root, parts, source){
   if(!draft || (!draft.dirty && !draft.pending && !draft.imageJob && !draft.message)){
     var data = source ? Object.assign(blank(), JSON.parse(JSON.stringify(source))) : blank();
     if(HK==='pcs' && !String(data.initiativeName||'').trim()) data.initiativeName = data.name||'';
+    if(HK==='npc'){
+      data.spells=Object.fromEntries(Object.entries(data.spells||{}).map(function([level,value]){
+        return [level,spellEntries(value).filter(Boolean)];
+      }));
+    }
     data.abilities = (data.abilities||[]).map(function(a){return Object.assign({name:'',note:'',text:'',tr:false,trn:1,trp:'day',rc:false,rcv:[],action:''},a);});
     data.attacks = (data.attacks||[]).map(function(a){return Object.assign({name:'',hit:'',note:'',text:'',action:''},a);});
     data.lactions = (data.lactions||[]).map(function(a){return Object.assign({name:'',cost:1,note:'',text:''},a);});
@@ -134,6 +139,23 @@ function imageFileToData(file,maxDim,quality){
     im.onerror=function(){URL.revokeObjectURL(url);reject(new Error('Не удалось прочитать изображение'));};im.src=url;
   });
 }
+function npcSpellLevelHTML(level){
+  var title=level===0?'Заговоры':'Заклинания '+level+' уровня';
+  if(!ed.spells[level]?.length) ed.spells[level]=[{}];
+  var rows=ed.spells[level].map(function(spell,index){
+    var prefix='spells.'+level+'.'+index+'.';
+    var options=SPELL_ACTIONS.map(function([key,short,label]){
+      return '<option value="'+key+'"'+(spell.action===key?' selected':'')+'>'+short+' — '+label+'</option>';
+    }).join('');
+    return '<div class="npc-spell-row">'+
+      '<input data-p="'+prefix+'name" aria-label="Название" placeholder="Название" value="'+escA(spell.name||'')+'">'+
+      '<input data-p="'+prefix+'url" aria-label="Ссылка" placeholder="https://…" inputmode="url" value="'+escA(spell.url||'')+'">'+
+      '<select data-p="'+prefix+'action" aria-label="Тип действия"><option value="">Не выбрано</option>'+options+'</select>'+
+      '<button type="button" class="small" data-a="rmNpcSpell" data-i="'+index+'" aria-label="Удалить строку '+(index+1)+'" title="Удалить строку">×</button></div>';
+  }).join('');
+  return '<fieldset class="npc-spell-level" data-spell-level="'+level+'"><legend>'+title+'</legend>'+rows+
+    '<button type="button" class="small" data-a="addNpcSpell">Добавить '+(level===0?'заговор':'заклинание')+'</button></fieldset>';
+}
 function formHTML(){
   var e = ed, h = '<div class="bar" style="justify-content:space-between"><h1>'+(edId?(HK==='pcs'?'Редактирование персонажа':'Редактирование NPC'):(HK==='pcs'?'Новый персонаж':'Новый NPC'))+'</h1><div class="bar"><button class="bigY" data-a="save">Сохранить</button><button data-a="cancel">Отмена</button>'+(edId&&isGM()?'<button class="small" data-a="del" style="color:var(--npc)">Удалить</button>':'')+'</div></div>';
   h += '<p class="note" data-sheet-status role="status" hidden></p><div class="npc-edit-layout"><div class="npc-edit-main">';
@@ -144,10 +166,26 @@ function formHTML(){
   if(!e.mage){ h += F('dc','СЛ спасброска от заклинаний',e.dc)+F('spellAtk','Мод. атаки закл.',e.spellAtk); }
   if(e.mage){
     h += '<div class="blk"><b>Ячейки заклинаний</b><div class="grid" style="margin-top:8px">';
-    for(var l=1;l<=9;l++){ h += '<div><label>Уровень '+l+'</label><select data-p="slots.'+l+'" data-num="1" data-re="1">'+[0,1,2,3,4].map(function(c){ return '<option value="'+c+'"'+(((e.slots||{})[l]||0)===c?' selected':'')+'>'+(c||'нет')+'</option>'; }).join('')+'</select></div>'; }
+    for(var l=1;l<=9;l++){
+      var count=(e.slots||{})[l]||0, counts=[0,1,2,3,4];
+      if(HK==='npc'){
+        count=Number(count)||0;
+        if(count>4) counts.push(count);
+      }
+      h+='<div><label for="'+HK+'-slots-'+l+'">Уровень '+l+'</label><select id="'+HK+'-slots-'+l+'" data-p="slots.'+l+'" data-num="1" data-re="1">'+counts.map(function(c){
+        return '<option value="'+c+'"'+(count===c?' selected':'')+'>'+(c||'нет')+'</option>';
+      }).join('')+'</select></div>';
+    }
     h += '</div>'+F('dc','СЛ спасброска от заклинаний',e.dc)+F('spellAtk','Мод. атаки закл.',e.spellAtk);
-    h += '<div class="fld"><label>Заговоры (по строке: Название | ссылка)</label><textarea rows="2" style="min-height:56px" data-p="spells.0">'+esc((e.spells||{})[0]||'')+'</textarea></div>';
-    for(var l2=1;l2<=9;l2++){ if(((e.slots||{})[l2]||0)>0) h += '<div class="fld"><label>Заклинания '+l2+' уровня (по строке: Название | ссылка)</label><textarea rows="2" style="min-height:56px" data-p="spells.'+l2+'">'+esc((e.spells||{})[l2]||'')+'</textarea></div>'; }
+    if(HK==='npc'){
+      h+=npcSpellLevelHTML(0);
+      for(var level=1;level<=9;level++){
+        if((e.slots||{})[level]>0) h+=npcSpellLevelHTML(level);
+      }
+    }else{
+      h += '<div class="fld"><label>Заговоры (по строке: Название | ссылка)</label><textarea rows="2" style="min-height:56px" data-p="spells.0">'+esc((e.spells||{})[0]||'')+'</textarea></div>';
+      for(var l2=1;l2<=9;l2++){ if(((e.slots||{})[l2]||0)>0) h += '<div class="fld"><label>Заклинания '+l2+' уровня (по строке: Название | ссылка)</label><textarea rows="2" style="min-height:56px" data-p="spells.'+l2+'">'+esc((e.spells||{})[l2]||'')+'</textarea></div>'; }
+    }
     h += '</div>';
   }
   h += '<div class="blk"><b>Характеристики</b><table class="st"><tr><td></td><td>Значение</td><td>Модификатор</td></tr>'+STATS.map(function(s){ return '<tr><td>'+s[1]+'</td><td><input data-p="stats.'+s[0]+'" data-num="1" style="width:80px" value="'+escA((e.stats||{})[s[0]]==null?'':e.stats[s[0]])+'"></td><td>'+'<input data-p="modOverrides.'+s[0]+'" data-num="1" style="width:76px" value="'+escA(statModOf(e,s[0])==null?'':statModOf(e,s[0]))+'">'+'</td></tr>'; }).join('')+'</table></div>';
@@ -261,6 +299,20 @@ function bindSheet(R){
     var a = b.dataset.a, i = +b.dataset.i;
     if(b.dataset.moveAb!=null){i=+b.dataset.moveAb;var j=i+(+b.dataset.dir);if(j>=0&&j<ed.abilities.length){var z=ed.abilities[i];ed.abilities[i]=ed.abilities[j];ed.abilities[j]=z;again();}return;}
     if(b.dataset.moveAt!=null){i=+b.dataset.moveAt;var j=i+(+b.dataset.dir);if(j>=0&&j<ed.attacks.length){var z=ed.attacks[i];ed.attacks[i]=ed.attacks[j];ed.attacks[j]=z;again();}return;}
+    if(HK==='npc' && (a==='addNpcSpell' || a==='rmNpcSpell')){
+      var level=b.closest('[data-spell-level]').dataset.spellLevel, spells=ed.spells[level];
+      var nextIndex;
+      if(a==='addNpcSpell'){
+        nextIndex=spells.length;
+        spells.push({});
+      }else{
+        spells.splice(i,1);
+        nextIndex=Math.max(0,Math.min(i,spells.length-1));
+      }
+      again();
+      R.querySelector('[data-p="spells.'+level+'.'+nextIndex+'.name"]')?.focus();
+      return;
+    }
     if(a==='clearImage'){ draft.imageJob=null; ed.image=''; ed.tokenImage=''; again(); }
     else if(a==='addAb'){ ed.abilities.push({name:'',note:'',text:'',tr:false,trn:1,trp:'day',rc:false,rcv:[],action:''}); again(); }
     else if(a==='rmAb'){ ed.abilities.splice(i,1); again(); }
@@ -289,6 +341,12 @@ function bindSheet(R){
       var invalidSpeed = R.querySelector('.sheet-speed-fields input:invalid');
       if(invalidSpeed){ invalidSpeed.reportValidity(); return; }
       var data = JSON.parse(JSON.stringify(ed)); if(HK==='pcs') data.initiativeName=String(data.initiativeName||data.name||'').trim()||data.name; delete data.id;
+      if(HK==='npc'){
+        data.spells=Object.fromEntries(Object.entries(data.spells).map(function([level,spells]){
+          var filled=spells.filter(function(spell){return spell.name?.trim() || spell.url?.trim() || spell.action;});
+          return [level,filled.map(function(spell){return {name:spell.name||'',url:spell.url||'',action:spell.action||''};})];
+        }).filter(function([level,spells]){return spells.length;}));
+      }
       var kind = HK;
       var ref = edId ? fdb.collection(cx.col).doc(edId) : fdb.collection(cx.col).doc();
       draft.pending = true;

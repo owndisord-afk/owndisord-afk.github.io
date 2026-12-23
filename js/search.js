@@ -28,7 +28,8 @@ const campaignSearch = (() => {
 
   function sheet(n, section, type) {
     const actions = [n.abilities, n.attacks, n.lactions].flatMap(list => Array.isArray(list) ? list : []);
-    const body = [n.initiativeName, n.desc, ...Object.values(n.spells || {}),
+    const spells = Object.values(n.spells || {}).flatMap(value => Array.isArray(value) ? value.flatMap(spell => [spell?.name, spell?.url]) : [value]);
+    const body = [n.initiativeName, n.desc, ...spells,
       ...[n.skills, n.imm, n.res, n.vul, n.lang].flatMap(list => Array.isArray(list) ? list : []),
       ...actions.flatMap(action => [action?.name, action?.text, action?.note])];
     return entry(n.name || 'Без имени', type, href(section, n.id), body.filter(text => typeof text === 'string').join(' · '));

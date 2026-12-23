@@ -35,13 +35,27 @@ function skillBonus(n,name){
 }
 function saveBonus(n,k){ var ov=n&&n.saveOverrides&&n.saveOverrides[k]; if(ov!==''&&ov!=null&&!isNaN(+ov)) return +ov; var m=statModOf(n,k); return m==null?null:m+(numOf(n.cr)||0); }
 function passiveOf(n){ var ov=n&&n.passiveOverride; if(ov!==''&&ov!=null&&!isNaN(+ov)) return +ov; var b = skillBonus(n,'Внимательность (Восприятие)'); return b==null ? null : 10+b; }
-function spellLinks(t){
-  return String(t||'').split('\n').map(function(l){
-    l = l.trim(); if(!l) return '';
-    var m = l.match(/^\[([^\]]+)\]\((https?:[^)\s]+)\)$/), name, url = '';
-    if(m){ name = m[1]; url = m[2]; } else { var q = l.split('|'); name = q[0].trim(); url = (q[1]||'').trim(); if(!/^https?:/i.test(url)) url = ''; }
-    return url ? '<a class="spl-a" href="'+escA(url)+'" target="_blank" rel="noopener">'+esc(name)+'</a>' : '<span class="spl-a">'+esc(name)+'</span>';
-  }).filter(Boolean).join('');
+var SPELL_ACTIONS = [['d','Д','Действие'],['bd','Б','Бонусное действие'],['r','Р','Реакция']];
+function spellEntries(value){
+  if(Array.isArray(value)) return value;
+  if(typeof value!=='string') return [];
+  return value.split('\n').map(function(line){return line.trim();}).filter(Boolean).map(function(line){
+    var markdown=line.match(/^\[([^\]]+)\]\((https?:[^)\s]+)\)$/);
+    if(markdown) return {name:markdown[1],url:markdown[2],action:''};
+    var separator=line.indexOf('|');
+    return separator<0 ? {name:line,url:'',action:''} :
+      {name:line.slice(0,separator).trim(),url:line.slice(separator+1).trim(),action:''};
+  });
+}
+function spellLinks(value,showAction){
+  return spellEntries(value).map(function(spell){
+    if(!spell || (!spell.name && !spell.url)) return '';
+    var url=String(spell.url||'').trim(), name=esc(spell.name||url);
+    if(!/^https?:/i.test(url)) return spell.name?'<span class="spl-a">'+name+'</span>':'';
+    var action=showAction && SPELL_ACTIONS.find(function(item){return item[0]===spell.action;});
+    var cls='spl-a'+(showAction?' spell-link':'')+(action?' act-'+action[0]:'');
+    return '<a class="'+cls+'" href="'+escA(url)+'" target="_blank" rel="noopener"'+(action?' title="'+action[2]+'"':'')+'>'+name+'</a>';
+  }).join('');
 }
 function skillsLine(n){ return (n.skills||[]).map(function(nm){ var b = skillBonus(n,nm); return b==null ? '' : esc(nm)+' '+fm(b); }).filter(Boolean).join(', '); }
 function docs(sn){ return sn.docs.map(function(d){ var o = d.data(); o.id = d.id; return o; }); }
