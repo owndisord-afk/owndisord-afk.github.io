@@ -245,8 +245,12 @@ function stageEncounter(){
   renderCombatChange();
 }
 
-function templateData(template){
-  return {name:template.name,description:template.description,groups:template.groups};
+function encounterTemplateVersion({name,description,groups}){
+  return JSON.stringify({name,description,groups},(key,value)=>{
+    if(!value || typeof value!=='object' || Array.isArray(value)) return value;
+    // Firestore map fields may arrive in different orders. Group and member order still matters.
+    return Object.fromEntries(Object.keys(value).sort().map(field=>[field,value[field]]));
+  });
 }
 
 function writeEncounterTemplate(source,replacement){
@@ -256,7 +260,7 @@ function writeEncounterTemplate(source,replacement){
   return fdb.runTransaction(async tx=>{
     const current=await tx.get(ref);
     if(session!==contentSession) throw new Error('Аккаунт сменился.');
-    if(!current.exists || JSON.stringify(templateData(current.data()))!==JSON.stringify(templateData(source))){
+    if(!current.exists || encounterTemplateVersion(current.data())!==encounterTemplateVersion(source)){
       throw new Error('Шаблон изменился в другом окне. Откройте его заново.');
     }
     if(replacement) tx.set(ref,replacement);
