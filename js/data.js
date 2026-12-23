@@ -43,7 +43,16 @@ function normalizeActionDistance(value){
   var near=Number(match[1]), far=Number(match[2]);
   return Number.isSafeInteger(near) && Number.isSafeInteger(far) && near>0 && far>=near ? near+'/'+far : '';
 }
-var SPELL_ACTIONS = [['d','Д','Действие'],['bd','Б','Бонусное действие'],['r','Р','Реакция']];
+var ACTION_TYPES=[['d','Д','Действие'],['bd','Б','Бонусное действие'],['r','Р','Реакция']];
+function actionBadgeHTML(key,decorative){
+  var action=ACTION_TYPES.find(function(item){return item[0]===key;});
+  if(!action) return '';
+  var attributes=decorative?' aria-hidden="true"':' title="'+action[2]+'"';
+  return '<span class="actbadge act-'+key+'"'+attributes+'>'+action[1]+'</span>';
+}
+$('spellColorLegend').innerHTML=ACTION_TYPES.map(function([key,short,label]){
+  return '<li>'+actionBadgeHTML(key,true)+' '+label+'</li>';
+}).join('');
 function spellEntries(value){
   if(Array.isArray(value)) return value;
   if(typeof value!=='string') return [];
@@ -60,7 +69,7 @@ function spellLinks(value,showAction){
     if(!spell || (!spell.name && !spell.url)) return '';
     var url=String(spell.url||'').trim(), name=esc(spell.name||url);
     if(!/^https?:/i.test(url)) return spell.name?'<span class="spl-a">'+name+'</span>':'';
-    var action=showAction && SPELL_ACTIONS.find(function(item){return item[0]===spell.action;});
+    var action=showAction && ACTION_TYPES.find(function(item){return item[0]===spell.action;});
     var cls='spl-a'+(showAction?' spell-link':'')+(action?' act-'+action[0]:'');
     return '<a class="'+cls+'" href="'+escA(url)+'" target="_blank" rel="noopener"'+(action?' title="'+action[2]+'"':'')+'>'+name+'</a>';
   }).join('');

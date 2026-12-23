@@ -123,10 +123,10 @@ function sheetHTML(n){
   }
   if(n.desc) h += '<div class="blk"><b>Описание</b><p style="white-space:pre-wrap">'+esc(n.desc)+'</p></div>';
   (n.abilities||[]).forEach(function(a){
-    var act = a.action ? '<span class="actbadge act-'+escA(a.action)+'">'+({d:'д',bd:'бд',r:'р'}[a.action]||'')+'</span>' : '';
-    h += '<div class="blk">'+act+'<b>'+esc(a.name||'Способность')+'</b>'+(a.tr?' <span class="note">'+a.trn+' '+(a.trp==='round'?'р/раунд':'р/день')+'</span> '+new Array((+a.trn||1)+1).join('<span class="slot"></span>'):'')+(a.rc&&(a.rcv||[]).length?' <span class="note">Перезарядка '+a.rcv.join(', ')+'</span>':'')+(a.note?'<div class="note" style="margin-top:5px">'+esc(a.note)+'</div>':'')+'<p style="white-space:pre-wrap;margin:6px 0 0">'+esc(a.text||'')+'</p></div>';
+    var act = actionBadgeHTML(a.action);
+    h += '<div class="blk">'+act+'<b>'+esc(a.name||'Способность')+'</b>'+(a.tr?' <span class="note">'+a.trn+' '+(a.trp==='round'?'р/раунд':'р/день')+'</span> '+new Array((+a.trn||1)+1).join('<span class="slot"></span>'):'')+rechargeNote(a)+(a.note?'<div class="note" style="margin-top:5px">'+esc(a.note)+'</div>':'')+'<p style="white-space:pre-wrap;margin:6px 0 0">'+esc(a.text||'')+'</p></div>';
   });
-  (n.attacks||[]).forEach(function(a){ var act = a.action ? '<span class="actbadge act-'+escA(a.action)+'">'+({d:'д',bd:'бд',r:'р'}[a.action]||'')+'</span>' : ''; h += '<div class="blk">'+act+'<b>'+esc(a.name||'Атака')+'</b>'+(a.hit?' <span class="note">на попадание '+esc(a.hit)+'</span>':'')+(a.note?'<div class="note" style="margin-top:5px">'+esc(a.note)+'</div>':'')+'<p style="white-space:pre-wrap;margin:6px 0 0">'+esc(a.text||'')+'</p></div>'; });
+  (n.attacks||[]).forEach(function(a){ var act = actionBadgeHTML(a.action); h += '<div class="blk">'+act+'<b>'+esc(a.name||'Атака')+'</b>'+(a.hit?' <span class="note">на попадание '+esc(a.hit)+'</span>':'')+(HK==='npc'?rechargeNote(a):'')+(a.note?'<div class="note" style="margin-top:5px">'+esc(a.note)+'</div>':'')+'<p style="white-space:pre-wrap;margin:6px 0 0">'+esc(a.text||'')+'</p></div>'; });
   if((n.lactions||[]).length || n.la){
     h += '<div class="blk"><b>Легендарные действия</b> <span class="note">очков ЛД: '+dash(n.la)+'</span>';
     (n.lactions||[]).forEach(function(a){ h += '<div style="margin-top:8px"><b>'+esc(a.name||'Действие')+'</b> <span class="note">стоимость '+(a.cost||1)+'</span>'+(a.note?'<div class="note">'+esc(a.note)+'</div>':'')+(a.text?'<p style="white-space:pre-wrap;margin:4px 0 0">'+esc(a.text)+'</p>':'')+'</div>'; });
@@ -135,6 +135,10 @@ function sheetHTML(n){
   return h;
 }
 
+function rechargeNote(action){
+  var value=rechargeValues(action);
+  return value?' <span class="note">Перезарядка '+esc(value)+'</span>':'';
+}
 function F(path,label,val,cls){ return '<div class="fld"><label>'+label+'</label><input'+(cls?' class="'+cls+'"':'')+' data-p="'+path+'" value="'+escA(val==null?'':val)+'"></div>'; }
 function npcSpeedFields(n){
   return '<fieldset class="sheet-speed-fields"><legend>Скорость (фт.)</legend><div class="sheet-speed-inputs">'+NPC_SPEED_TYPES.map(function([key,label]){
@@ -151,18 +155,20 @@ function imageFileToData(file,maxDim,quality){
     im.onerror=function(){URL.revokeObjectURL(url);reject(new Error('Не удалось прочитать изображение'));};im.src=url;
   });
 }
+function actionTypeOptions(selected){
+  return ACTION_TYPES.map(function([key,short,label]){
+    return '<option value="'+key+'"'+(selected===key?' selected':'')+'>'+short+' — '+label+'</option>';
+  }).join('');
+}
 function npcSpellLevelHTML(level){
   var title=level===0?'Заговоры':'Заклинания '+level+' уровня';
   if(!ed.spells[level]?.length) ed.spells[level]=[{}];
   var rows=ed.spells[level].map(function(spell,index){
     var prefix='spells.'+level+'.'+index+'.';
-    var options=SPELL_ACTIONS.map(function([key,short,label]){
-      return '<option value="'+key+'"'+(spell.action===key?' selected':'')+'>'+short+' — '+label+'</option>';
-    }).join('');
     return '<div class="npc-spell-row">'+
       '<input data-p="'+prefix+'name" aria-label="Название" placeholder="Название" value="'+escA(spell.name||'')+'">'+
       '<input data-p="'+prefix+'url" aria-label="Ссылка" placeholder="https://…" inputmode="url" value="'+escA(spell.url||'')+'">'+
-      '<select data-p="'+prefix+'action" aria-label="Тип действия"><option value="">Не выбрано</option>'+options+'</select>'+
+      '<select data-p="'+prefix+'action" aria-label="Тип действия"><option value="">Не выбрано</option>'+actionTypeOptions(spell.action)+'</select>'+
       '<button type="button" class="small" data-a="rmNpcSpell" data-i="'+index+'" aria-label="Удалить строку '+(index+1)+'" title="Удалить строку">×</button></div>';
   }).join('');
   return '<fieldset class="npc-spell-level" data-spell-level="'+level+'"><legend>'+title+'</legend>'+rows+
@@ -185,6 +191,12 @@ function actionNameField(path,label,action){
       '<ul class="aclist npc-distance-list" id="'+listId+'" role="listbox" aria-label="Пресеты дистанции" hidden></ul></div>';
   }
   return '<div class="npc-action-name">'+name+toggle+control+'</div>';
+}
+function rechargeFields(path,action){
+  return '<div class="fld"><label><input type="checkbox" data-p="'+path+'rc" data-re="1" style="width:auto"'+(action.rc?' checked':'')+'> Перезарядка</label>'+
+    (action.rc?'<div class="chips">'+[4,5,6].map(function(value){
+      return chip(path+'rcv',value,value,(action.rcv||[]).some(function(saved){return Number(saved)===value;}));
+    }).join('')+'</div>':'')+'</div>';
 }
 function formHTML(){
   var e = ed, h = '<div class="bar" style="justify-content:space-between"><h1>'+(edId?(HK==='pcs'?'Редактирование персонажа':'Редактирование NPC'):(HK==='pcs'?'Новый персонаж':'Новый NPC'))+'</h1><div class="bar"><button class="bigY" data-a="save">Сохранить</button><button data-a="cancel">Отмена</button>'+(edId&&isGM()?'<button class="small" data-a="del" style="color:var(--npc)">Удалить</button>':'')+'</div></div>';
@@ -224,20 +236,20 @@ function formHTML(){
   h += '<div class="fld"><label>Описание</label><textarea data-p="desc">'+esc(e.desc||'')+'</textarea></div>';
   e.abilities.forEach(function(a,i){
     var P = 'abilities.'+i+'.';
-    h += '<div class="blk"><div class="bar" style="justify-content:space-between"><b>Способность</b><button class="small" data-move-ab="'+i+'" data-dir="-1" title="Вверх">↑</button><button class="small" data-move-ab="'+i+'" data-dir="1" title="Вниз">↓</button><button class="small" data-a="rmAb" data-i="'+i+'">Удалить</button></div>'+actionNameField(P,'Название',a)+'<div class="fld"><label>Тип действия</label><select data-p="'+P+'action"><option value="">—</option><option value="d"'+(a.action==='d'?' selected':'')+'>д — действие</option><option value="bd"'+(a.action==='bd'?' selected':'')+'>бд — бонусное действие</option><option value="r"'+(a.action==='r'?' selected':'')+'>р — реакция</option></select></div><div class="fld note-field"><label>Краткая заметка</label><textarea data-p="'+P+'note">'+esc(a.note||'')+'</textarea></div>'+'<div class="fld"><label>Текст способности</label><textarea data-p="'+P+'text">'+esc(a.text||'')+'</textarea></div>'
+    h += '<div class="blk"><div class="bar" style="justify-content:space-between"><b>Способность</b><button class="small" data-move-ab="'+i+'" data-dir="-1" title="Вверх">↑</button><button class="small" data-move-ab="'+i+'" data-dir="1" title="Вниз">↓</button><button class="small" data-a="rmAb" data-i="'+i+'">Удалить</button></div>'+actionNameField(P,'Название',a)+'<div class="fld"><label>Тип действия</label><select data-p="'+P+'action"><option value="">—</option>'+actionTypeOptions(a.action)+'</select></div><div class="fld note-field"><label>Краткая заметка</label><textarea data-p="'+P+'note">'+esc(a.note||'')+'</textarea></div>'
       +'<div class="fld"><label><input type="checkbox" data-p="'+P+'tr" data-re="1" style="width:auto"'+(a.tr?' checked':'')+'> Трекер</label>'+(a.tr?'<select data-p="'+P+'trn" data-num="1">'+[1,2,3,4,5,6].map(function(c){ return '<option value="'+c+'"'+((+a.trn||1)===c?' selected':'')+'>'+c+' раз</option>'; }).join('')+'</select><select data-p="'+P+'trp"><option value="day"'+(a.trp!=='round'?' selected':'')+'>в день</option><option value="round"'+(a.trp==='round'?' selected':'')+'>за раунд</option></select>':'')+'</div>'
-      +'<div class="fld"><label><input type="checkbox" data-p="'+P+'rc" data-re="1" style="width:auto"'+(a.rc?' checked':'')+'> Перезарядка</label>'+(a.rc?'<div class="chips">'+[4,5,6].map(function(c){ return chip(P+'rcv',c,c,(a.rcv||[]).indexOf(c)>-1||(a.rcv||[]).indexOf(''+c)>-1); }).join('')+'</div>':'')+'</div></div>';
+      +rechargeFields(P,a)+'</div>';
   });
   h += '<button data-a="addAb">Добавить способность</button>';
   e.attacks.forEach(function(a,i){
     var P = 'attacks.'+i+'.';
-    h += '<div class="blk"><div class="bar" style="justify-content:space-between"><b>Атака</b><button class="small" data-move-at="'+i+'" data-dir="-1" title="Вверх">↑</button><button class="small" data-move-at="'+i+'" data-dir="1" title="Вниз">↓</button><button class="small" data-a="rmAt" data-i="'+i+'">Удалить</button></div>'+actionNameField(P,'Название атаки',a)+F(P+'hit','На попадание',a.hit)+'<div class="fld"><label>Тип действия</label><select data-p="'+P+'action"><option value="">—</option><option value="d"'+(a.action==='d'?' selected':'')+'>д — действие</option><option value="bd"'+(a.action==='bd'?' selected':'')+'>бд — бонусное действие</option><option value="r"'+(a.action==='r'?' selected':'')+'>р — реакция</option></select></div><div class="fld note-field"><label>Краткая заметка</label><textarea data-p="'+P+'note">'+esc(a.note||'')+'</textarea></div><div class="fld"><label>Текст способности</label><textarea data-p="'+P+'text">'+esc(a.text||'')+'</textarea></div></div>';
+    h += '<div class="blk"><div class="bar" style="justify-content:space-between"><b>Атака</b><button class="small" data-move-at="'+i+'" data-dir="-1" title="Вверх">↑</button><button class="small" data-move-at="'+i+'" data-dir="1" title="Вниз">↓</button><button class="small" data-a="rmAt" data-i="'+i+'">Удалить</button></div>'+actionNameField(P,'Название атаки',a)+F(P+'hit','На попадание',a.hit)+'<div class="fld"><label>Тип действия</label><select data-p="'+P+'action"><option value="">—</option>'+actionTypeOptions(a.action)+'</select></div><div class="fld note-field"><label>Краткая заметка</label><textarea data-p="'+P+'note">'+esc(a.note||'')+'</textarea></div>'+(HK==='npc'?rechargeFields(P,a):'')+'</div>';
   });
   h += ' <button data-a="addAt">Добавить атаку</button>';
   h += '<div class="blk"><b>Легендарные действия</b><div class="fld"><label>Очков ЛД в пуле (обновляется в начале хода непися)</label><input type="number" min="0" data-p="la" data-num="1" style="width:120px" value="'+escA(e.la==null?'':e.la)+'"></div>';
   (e.lactions||[]).forEach(function(a,i){
     var P = 'lactions.'+i+'.';
-    h += '<div class="blk" style="background:var(--panel2)"><div class="bar" style="justify-content:space-between"><b>Действие</b><button class="small" data-a="rmLa" data-i="'+i+'">Удалить</button></div>'+actionNameField(P,'Название',a)+'<div class="fld"><label>Стоимость (очков ЛД)</label><select data-p="'+P+'cost" data-num="1">'+[1,2,3,4,5].map(function(c){ return '<option value="'+c+'"'+((+a.cost||1)===c?' selected':'')+'>'+c+'</option>'; }).join('')+'</select></div>'+'<div class="fld note-field"><label>Краткое описание (видно в статблоке)</label><textarea data-p="'+P+'note">'+esc(a.note||'')+'</textarea></div>'+'<div class="fld"><label>Полное описание (только в листе непися)</label><textarea data-p="'+P+'text">'+esc(a.text||'')+'</textarea></div></div>';
+    h += '<div class="blk" style="background:var(--panel2)"><div class="bar" style="justify-content:space-between"><b>Действие</b><button class="small" data-a="rmLa" data-i="'+i+'">Удалить</button></div>'+actionNameField(P,'Название',a)+'<div class="fld"><label>Стоимость (очков ЛД)</label><select data-p="'+P+'cost" data-num="1">'+[1,2,3,4,5].map(function(c){ return '<option value="'+c+'"'+((+a.cost||1)===c?' selected':'')+'>'+c+'</option>'; }).join('')+'</select></div>'+'<div class="fld note-field"><label>Краткое описание (видно в статблоке)</label><textarea data-p="'+P+'note">'+esc(a.note||'')+'</textarea></div>'+'</div>';
   });
   h += '<button data-a="addLa">Добавить легендарное действие</button></div>';
   LISTS.forEach(function(l){
@@ -326,6 +338,7 @@ function bindSheet(R){
     if(b.dataset.tg){
       var arr = getP(b.dataset.tg); if(!arr){ setP(b.dataset.tg, []); arr = getP(b.dataset.tg); }
       var v = /^[0-9]+$/.test(b.dataset.v) ? +b.dataset.v : b.dataset.v, i = arr.indexOf(v);
+      if(i<0 && b.dataset.tg.endsWith('.rcv')) i=arr.indexOf(String(v));
       if(i>-1) arr.splice(i,1); else arr.push(v);
       b.classList.toggle('on'); again(); return;
     }

@@ -8,7 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>ДНД — Кампания</title>
-<link rel="stylesheet" href="./css/style.css?v=38">
+<link rel="stylesheet" href="./css/style.css?v=39">
 </head>
 <body class="guest">
 <nav class="top" aria-label="Главная навигация">
@@ -17,7 +17,7 @@
   <div id="musicNavSlot" class="gm-only" hidden></div>
   <div class="nav-menu" id="navMenu">
     <a href="#lore" data-n="lore">Лор</a><a href="#tracker" data-n="tracker">Бой</a>
-    <a href="#npc" data-n="npc" class="gm-only">NPC</a><a href="#pcs" data-n="pcs">Персонажи</a><a href="#cities" data-n="cities">Карты</a>
+    <a href="#npc" data-n="npc" class="gm-only">NPC</a><a href="#pcs" data-n="pcs">Игровые персонажи</a><a href="#cities" data-n="cities">Карты</a>
     <a href="#articles" data-n="articles">Статьи</a><a href="#calendar" data-n="calendar">Календарь</a><a href="#mindmap" data-n="mindmap">MindMap</a>
     <a href="#music" data-n="music" class="gm-only">Музыка</a>
     <a href="#encounters" data-n="encounters" class="gm-only">Шаблоны боёв</a>
@@ -234,11 +234,7 @@
   <div class="encounter-combat-title">
     <h1>Бой</h1><span class="round">Раунд <b id="round">1</b></span>
   </div>
-  <ul class="spell-color-legend gm-only" aria-label="Типы заклинаний">
-    <li><span class="actbadge act-d" aria-hidden="true">Д</span> Действие</li>
-    <li><span class="actbadge act-bd" aria-hidden="true">Б</span> Бонусное действие</li>
-    <li><span class="actbadge act-r" aria-hidden="true">Р</span> Реакция</li>
-  </ul>
+  <ul id="spellColorLegend" class="spell-color-legend gm-only" aria-label="Типы заклинаний"></ul>
   <div class="encounter-combat-tools">
     <button id="prev" class="small">Ход назад</button>
     <button id="next" class="bigY">Следующий ход</button>
@@ -330,7 +326,7 @@
 </main>
 <div class="absent" id="absent"></div>
 </div>
-<script src="./js/battle.js?v=38"></script>
+<script src="./js/battle.js?v=40"></script>
 <script src="./js/lore.js"></script>
 <script src="./js/articles.js?v=25"></script>
 <script src="./js/map-view.js?v=25"></script>
@@ -341,13 +337,13 @@
 <script src="./vendor/firebase/10.12.2/firebase-app-compat.js"></script>
 <script src="./vendor/firebase/10.12.2/firebase-auth-compat.js"></script>
 <script src="./vendor/firebase/10.12.2/firebase-firestore-compat.js"></script>
-<script src="./js/data.js?v=34"></script>
+<script src="./js/data.js?v=40"></script>
 <script src="./js/statistics.js?v=11"></script>
 <script src="./js/combat-sync.js?v=36"></script>
 <script src="./js/settings.js?v=34"></script>
 <script src="./js/login.js"></script>
 <script src="./js/player-queue.js?v=36"></script>
-<script src="./js/sheets.js?v=38"></script>
+<script src="./js/sheets.js?v=40"></script>
 <script src="./js/map-data.js?v=25"></script>
 <script src="./js/search.js?v=33"></script>
 <script src="./js/encounters.js?v=28"></script>

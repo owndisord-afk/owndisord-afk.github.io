@@ -167,12 +167,20 @@ function npcMaxHp(c,N){
   var base=numOf(N?.hp);
   return c.encounter ? Math.max(c.encounter.hp,base??0) : base;
 }
+function rechargeValues(action){
+  return action.rc && Array.isArray(action.rcv)?action.rcv.join(', '):'';
+}
 function extraHTML(c){
   if(!isGM()) return '';
   var N=npcOf(c); if(!N && !c.encounter) return '';
   var mx=npcMaxHp(c,N);
-  var cd = (N?.abilities||[]).filter(function(a){ return a.rc && (a.rcv||[]).length; }).map(function(a){ return '<span class="tag has-note"><span class="tt">'+esc(a.name||'Способность')+'</span><span class="tn">перезарядка '+a.rcv.join(', ')+'</span></span>'; }).join('');
-  return '<div class="extra">КД <b>'+esc(N?.ac||'—')+'</b><span>ХП <input type="number" data-hpid="'+c.id+'" data-act="hp" value="'+(c.hp==null?'':c.hp)+'"> / <b>'+(mx==null?'—':mx)+'</b></span><span class="npc-hp-adjustments"><span>Урон <input type="number" data-act="dmg" aria-label="Урон" placeholder="0"></span><span>Лечение <input type="number" data-act="heal" aria-label="Лечение" placeholder="0"></span></span>'+cd+'</div>';
+  var cd=[[N?.abilities,'Способность'],[N?.attacks,'Атака']].flatMap(function([actions,label]){
+    return (actions||[]).map(function(action){
+      var recharge=rechargeValues(action);
+      return recharge?'<span class="tag has-note"><span class="tt">'+esc(action.name||label)+'</span><span class="tn">перезарядка '+esc(recharge)+'</span></span>':'';
+    });
+  }).join('');
+  return '<div class="extra">КД <b>'+esc(N?.ac||'—')+'</b><span>ХП <input type="number" data-hpid="'+c.id+'" data-act="hp" value="'+(c.hp==null?'':c.hp)+'"> / <b>'+(mx==null?'—':mx)+'</b></span><span class="npc-hp-adjustments"><span>Урон <input type="number" data-act="dmg" aria-label="Урон" placeholder="0"></span><span>Лечение <input type="number" data-act="heal" aria-label="Лечение" placeholder="0"></span></span>'+(cd?'<div class="npc-recharges">'+cd+'</div>':'')+'</div>';
 }
 function hpPct(cur,mx){ if(!mx || cur===''||cur==null||isNaN(cur)) return 0; return Math.max(0,Math.min(100,Math.round(cur/mx*100))); }
 function hpColor(p){ return p>50 ? 'var(--pc)' : p>25 ? 'var(--brass)' : 'var(--npc)'; }
@@ -229,12 +237,12 @@ function statHTML(c,N,previewNpc,layout){
     if(!a.tr&&!a.note&&!a.name&&!a.text&&!distance)return;
     var n=+a.trn||1, used=u.a[i]||0, cells='', period=a.trp==='round'?'р/раунд':'р/день', lk=!!(u.lock&&u.lock[i]);
     if(a.tr)for(var k=0;k<n;k++)cells+='<span class="slot'+(k<used?' used':'')+'" data-su="a" data-i="'+i+'" data-k="'+k+'"></span>';
-    var act=a.action?'<span class="actbadge act-'+escA(a.action)+'">'+({d:'д',bd:'бд',r:'р'}[a.action]||'')+'</span>':'';
+    var act=actionBadgeHTML(a.action);
     var uses=''; if(a.tr){uses=' <span class="note">'+n+' '+period+'</span> '+cells; if(a.trp==='round') uses+=' <button type="button" class="lockbtn'+(lk?' on':'')+'" data-lock="'+i+'"'+previewDisabled+' title="'+(lk?'Заблокировано от автосброса. Нажми, чтобы разблокировать':'Заблокировать от автосброса в начале раунда')+'">'+(lk?'🔒':'🔓')+'</button>'; }
     ab+='<p style="margin:8px 0 0">'+act+'<b>'+esc(a.name||'Способность')+'</b>'+distance+uses+(a.note?'<br><span class="note">'+esc(a.note)+'</span>':'')+'</p>';
   });
   (N.attacks||[]).forEach(function(a){
-    var act=a.action?'<span class="actbadge act-'+escA(a.action)+'">'+({d:'д',bd:'бд',r:'р'}[a.action]||'')+'</span>':'';
+    var act=actionBadgeHTML(a.action);
     ab+='<p style="margin:8px 0 0">'+act+'<b>'+esc(a.name||'Атака')+'</b>'+actionDistanceHTML(a,showDistance)+(a.hit?' <span class="note">'+esc(a.hit)+'</span>':'')+(a.note?'<br><span class="note">'+esc(a.note)+'</span>':'')+'</p>';
   });
   blocks.actions=ab?'<hr class="sep">'+ab:'';
@@ -260,7 +268,7 @@ function statHTML(c,N,previewNpc,layout){
   var statClass=combatNpc?' combat-npc-stat'+(layout?'':' combat-npc-current'):'';
   var h='<div class="blk'+statClass+'" data-id="'+c.id+'">';
   if(combatNpc){
-    var reaction='<label class="combat-reaction" title="Реакция потрачена"><span class="actbadge act-r" aria-hidden="true">R</span><input type="checkbox" data-act="reaction" aria-label="Реакция потрачена"'+(u.reaction?.spent?' checked':'')+previewDisabled+'></label>';
+    var reaction='<label class="combat-reaction" title="Реакция потрачена">'+actionBadgeHTML('r',true)+'<input type="checkbox" data-act="reaction" aria-label="Реакция потрачена"'+(u.reaction?.spent?' checked':'')+previewDisabled+'></label>';
     if(order.find(function(key){return blocks[key] && !collapsed.includes(key);})==='header'){
       blocks.header='<div class="combat-stat-heading"><div>'+blocks.header+'</div>'+reaction+'</div>';
     }else{
