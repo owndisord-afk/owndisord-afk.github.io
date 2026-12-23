@@ -174,6 +174,19 @@ function statHTML(c,N,previewNpc,layout){
   var mini='<div class="ministats"><div><span>КД</span><b>'+esc(N.ac||'—')+'</b></div><div><span>БМ</span><b>'+dashS(N.cr)+'</b></div><div><span>П. вним.</span><b>'+dashS(passiveOf(N))+'</b></div>';
   if(!N.mage&&spellInfo(N)) mini+='<div><span>СЛ закл.</span><b>'+dashS(N.dc)+'</b></div><div><span>Атака закл.</span><b>'+dashS(N.spellAtk)+'</b></div>';
   blocks.ministats=mini+'</div>';
+  if(!c.pc && c.npcId){
+    var stats=N.stats||{};
+    var modifiers=STATS.map(function(s){return statModOf(N,s[0]);});
+    if(STATS.some(function(s,i){return (stats[s[0]]!=null && stats[s[0]]!=='') || modifiers[i]!=null;})){
+      blocks.ministats+='<table class="st combat-ability-scores" aria-label="Характеристики"><thead><tr><td></td>'+
+        STATS.map(function(s){return '<th scope="col">'+s[1]+'</th>';}).join('')+
+        '</tr></thead><tbody><tr><th scope="row">Знач.</th>'+
+        STATS.map(function(s){return '<td>'+dashS(stats[s[0]])+'</td>';}).join('')+
+        '</tr><tr><th scope="row">Мод.</th>'+
+        modifiers.map(function(value){return '<td>'+fm(value)+'</td>';}).join('')+
+        '</tr></tbody></table>';
+    }
+  }
   var speeds = c.pc ? [] : npcSpeedLabels(N);
   blocks.speed = speeds.length ? '<p class="stat-speed"><b>Скорость:</b> '+speeds.join(', ')+'</p>' : '';
   var sk=skillsLine(N), sv=(N.saves||[]).map(function(k){var st=STATS.filter(function(x){return x[0]===k;})[0];return (st?st[1]:k.toUpperCase())+' '+fm(saveBonus(N,k));});
