@@ -47,6 +47,7 @@ function acceptCombatSettings(doc){
   if(!settingsEdits.conditions) settingsConditionsDraft=next.conditions.map(function(row){return Object.assign({},row);});
   if(!settingsEdits.statblock) settingsOrderDraft=next.statblock;
   if(!settingsEdits.distance) settingsDistanceDraft=next.distance.slice();
+  if(isGM() && (!before || settingsValue(before,'conditions')!==settingsValue(next,'conditions'))) refreshConditionImmunities();
   if(isGM() && (!before || settingsValue(before,'distance')!==settingsValue(next,'distance'))) refreshNpcDistancePresets();
   if(isGM() && (page==='conditions'||page==='statblock'||page==='distance') && !settingsEdits[page] &&
     (!before || settingsValue(before,page)!==settingsValue(next,page))) renderSettings();

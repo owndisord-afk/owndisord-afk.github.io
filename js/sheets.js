@@ -198,6 +198,27 @@ function rechargeFields(path,action){
       return chip(path+'rcv',value,value,(action.rcv||[]).some(function(saved){return Number(saved)===value;}));
     }).join('')+'</div>':'')+'</div>';
 }
+function conditionImmunityChoices(npc){
+  var selected=Array.isArray(npc.conditionImmunities)?npc.conditionImmunities:[];
+  if(!settingsReady) return '<p class="note" role="status">Загрузка состояний…</p>';
+  var states=Array.from(new Set(STATE_LIST.concat(selected)));
+  if(!states.length) return '<p class="note">Добавьте состояния в разделе «Настройки».</p>';
+  return states.map(function(state){
+    var active=selected.includes(state);
+    var label=STATE_LIST.includes(state)?state:state+' (вне списка)';
+    return '<button type="button" class="chip'+(active?' on':'')+'" data-condition-immunity="'+escA(state)+'" aria-pressed="'+active+'">'+esc(label)+'</button>';
+  }).join('');
+}
+function refreshConditionImmunities(){
+  if(HK!=='npc' || !activeSheetDraft) return;
+  var list=$('conditionImmunityChoices');
+  if(!list) return;
+  var focused=list.contains(document.activeElement)?document.activeElement.dataset.conditionImmunity:null;
+  list.innerHTML=conditionImmunityChoices(ed);
+  if(focused!=null){
+    Array.from(list.children).find(function(button){return button.dataset.conditionImmunity===focused;})?.focus({preventScroll:true});
+  }
+}
 function formHTML(){
   var e = ed, h = '<div class="bar" style="justify-content:space-between"><h1>'+(edId?(HK==='pcs'?'Редактирование персонажа':'Редактирование NPC'):(HK==='pcs'?'Новый персонаж':'Новый NPC'))+'</h1><div class="bar"><button class="bigY" data-a="save">Сохранить</button><button data-a="cancel">Отмена</button>'+(edId&&isGM()?'<button class="small" data-a="del" style="color:var(--npc)">Удалить</button>':'')+'</div></div>';
   h += '<p class="note" data-sheet-status role="status" hidden></p><div class="npc-edit-layout"><div class="npc-edit-main">';
@@ -252,8 +273,13 @@ function formHTML(){
     h += '<div class="blk" style="background:var(--panel2)"><div class="bar" style="justify-content:space-between"><b>Действие</b><button class="small" data-a="rmLa" data-i="'+i+'">Удалить</button></div>'+actionNameField(P,'Название',a)+'<div class="fld"><label>Стоимость (очков ЛД)</label><select data-p="'+P+'cost" data-num="1">'+[1,2,3,4,5].map(function(c){ return '<option value="'+c+'"'+((+a.cost||1)===c?' selected':'')+'>'+c+'</option>'; }).join('')+'</select></div>'+'<div class="fld note-field"><label>Краткое описание (видно в статблоке)</label><textarea data-p="'+P+'note">'+esc(a.note||'')+'</textarea></div>'+'</div>';
   });
   h += '<button data-a="addLa">Добавить легендарное действие</button></div>';
-  LISTS.forEach(function(l){
-    h += '<div class="fld"><label>'+l[1]+'</label><div class="chips">'+(e[l[0]]||[]).map(function(t,i){ return '<span class="tag">'+esc(t)+' <button style="all:unset;cursor:pointer;color:var(--muted)" data-a="rmTag" data-k="'+l[0]+'" data-i="'+i+'">×</button></span>'; }).join('')+'</div><input data-add="'+l[0]+'" placeholder="Впишите и нажмите Enter"></div>';
+  var editorLists=HK==='npc'?[['vul','Уязвимость'],['res','Сопротивление'],['imm','Иммунитет к урону'],['conditionImmunities','Иммунитет к состояниям'],['lang','Языки']]:LISTS;
+  editorLists.forEach(function([key,label]){
+    if(key==='conditionImmunities'){
+      h+='<section class="blk npc-condition-immunities" aria-labelledby="conditionImmunityHeading"><h2 id="conditionImmunityHeading">'+label+'</h2><div class="chips" id="conditionImmunityChoices">'+conditionImmunityChoices(e)+'</div></section>';
+      return;
+    }
+    h += '<div class="fld"><label>'+label+'</label><div class="chips">'+(e[key]||[]).map(function(t,i){ return '<span class="tag">'+esc(t)+' <button style="all:unset;cursor:pointer;color:var(--muted)" data-a="rmTag" data-k="'+key+'" data-i="'+i+'">×</button></span>'; }).join('')+'</div><input data-add="'+key+'" placeholder="Впишите и нажмите Enter"></div>';
   });
   h += '</div><aside class="npc-edit-preview"><section class="blk npc-live-preview"><h2 style="margin-top:0">Предпросмотр боевого статблока</h2><p class="note">Так этот блок будет выглядеть на вкладке «Бой».</p><div id="npcStatPreview"><p class="note">Предпросмотр появится после загрузки формы.</p></div></section></aside></div>';
   return h;
@@ -335,6 +361,22 @@ function bindSheet(R){
     var b = e.target.closest('button'); if(!b) return;
     var draft = activeSheetDraft;
     if(!editingHere(draft) || draft.pending) return;
+    if(HK==='npc' && b.hasAttribute('data-condition-immunity')){
+      var state=b.dataset.conditionImmunity;
+      var immunities=Array.isArray(ed.conditionImmunities)?ed.conditionImmunities:[];
+      var selected=immunities.includes(state);
+      ed.conditionImmunities=selected?immunities.filter(function(name){return name!==state;}):immunities.concat(state);
+      draft.dirty=true;
+      if(selected && !STATE_LIST.includes(state)){
+        var next=b.nextElementSibling||b.previousElementSibling;
+        refreshConditionImmunities();
+        if(next) Array.from($('conditionImmunityChoices').children).find(function(button){return button.dataset.conditionImmunity===next.dataset.conditionImmunity;})?.focus();
+      }else{
+        b.classList.toggle('on',!selected);
+        b.setAttribute('aria-pressed',String(!selected));
+      }
+      return;
+    }
     if(b.dataset.tg){
       var arr = getP(b.dataset.tg); if(!arr){ setP(b.dataset.tg, []); arr = getP(b.dataset.tg); }
       var v = /^[0-9]+$/.test(b.dataset.v) ? +b.dataset.v : b.dataset.v, i = arr.indexOf(v);
