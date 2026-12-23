@@ -27,6 +27,10 @@ function openSheetEditor(root, parts, source){
   ed = draft.data;
   edId = source ? source.id : null;
   root.innerHTML = formHTML();
+  root.querySelectorAll('[data-action-distance]').forEach(function(input){
+    setupAC(input,$(input.getAttribute('aria-controls')),function(){return settingsSaved?.distance||DEFAULT_DISTANCE_PRESETS;},
+      null,null,{inline:true,showAllOnFocus:true});
+  });
   root.querySelectorAll('[data-add]').forEach(function(input){
     input.value = draft.addInputs[input.dataset.add]||'';
   });
@@ -156,27 +160,23 @@ function npcSpellLevelHTML(level){
   return '<fieldset class="npc-spell-level" data-spell-level="'+level+'"><legend>'+title+'</legend>'+rows+
     '<button type="button" class="small" data-a="addNpcSpell">Добавить '+(level===0?'заговор':'заклинание')+'</button></fieldset>';
 }
-function npcDistanceOptions(value){
-  return '<option value="">Вручную</option>'+(settingsSaved?.distance||DEFAULT_DISTANCE_PRESETS).map(function(preset){
-    return '<option value="'+preset+'"'+(preset===value?' selected':'')+'>'+preset+'</option>';
-  }).join('');
-}
 function refreshNpcDistancePresets(){
-  $('npcRoot').querySelectorAll('[data-distance-preset]').forEach(function(select){
-    var input=select.closest('.npc-distance-fields').querySelector('[data-action-distance]');
-    select.innerHTML=npcDistanceOptions(normalizeActionDistance(input.value));
-  });
+  var input=document.activeElement;
+  if(input?.hasAttribute('data-action-distance') && input.getAttribute('aria-expanded')==='true'){
+    input.dispatchEvent(new Event('click'));
+  }
 }
 function actionNameField(path,label,action){
   var name=F(path+'name',label,action.name);
   if(HK!=='npc') return name;
   var toggle='<label class="npc-distance-toggle"><input type="checkbox" data-p="'+path+'distanceEnabled" data-re="1" data-distance-toggle'+(action.distanceEnabled===true?' checked':'')+'> Дистанция</label>';
-  var fields='';
+  var listId='distance-'+path.replaceAll('.','-')+'list', control='';
   if(action.distanceEnabled===true){
-    fields='<div class="npc-distance-fields"><select aria-label="Пресет дистанции" data-distance-preset>'+npcDistanceOptions(normalizeActionDistance(action.distance))+'</select>'+
-      '<label><input data-p="'+path+'distance" data-action-distance aria-label="Обычная и дальняя дистанция в футах" placeholder="20/60" value="'+escA(action.distance||'')+'"> фт.</label></div>';
+    control='<div class="npc-distance-entry"><input data-p="'+path+'distance" data-action-distance role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="'+listId+'"'+
+      ' aria-label="Обычная и дальняя дистанция в футах" autocomplete="off" placeholder="20/60" value="'+escA(action.distance||'')+'">'+
+      '<ul class="aclist npc-distance-list" id="'+listId+'" role="listbox" aria-label="Пресеты дистанции" hidden></ul></div>';
   }
-  return '<div class="npc-action-name">'+name+toggle+fields+'</div>';
+  return '<div class="npc-action-name">'+name+toggle+control+'</div>';
 }
 function formHTML(){
   var e = ed, h = '<div class="bar" style="justify-content:space-between"><h1>'+(edId?(HK==='pcs'?'Редактирование персонажа':'Редактирование NPC'):(HK==='pcs'?'Новый персонаж':'Новый NPC'))+'</h1><div class="bar"><button class="bigY" data-a="save">Сохранить</button><button data-a="cancel">Отмена</button>'+(edId&&isGM()?'<button class="small" data-a="del" style="color:var(--npc)">Удалить</button>':'')+'</div></div>';
@@ -263,12 +263,7 @@ function bindSheet(R){
     var v = el.type==='checkbox' ? el.checked : el.value;
     if(el.dataset.num) v = v==='' ? '' : +v;
     setP(el.dataset.p, v);
-    if(el.hasAttribute('data-action-distance')){
-      el.setCustomValidity('');
-      var select=el.closest('.npc-distance-fields').querySelector('[data-distance-preset]');
-      var distance=normalizeActionDistance(v);
-      select.value=Array.from(select.options).some(function(option){return option.value===distance;})?distance:'';
-    }
+    if(el.hasAttribute('data-action-distance')) el.setCustomValidity('');
     var preview=R.querySelector('#npcStatPreview'); if(preview){try{preview.innerHTML=sheetStatPreviewHTML();}catch(err){preview.innerHTML='<p class="note">Предпросмотр временно недоступен.</p>';}}
     if(/^stats\./.test(el.dataset.p) || /^modOverrides\./.test(el.dataset.p) || el.dataset.p==='cr') refreshMods();
     if(el.dataset.re){
@@ -309,11 +304,7 @@ function bindSheet(R){
       });
       return;
     }
-    if(e.target.hasAttribute('data-distance-preset') && e.target.value){
-      var distanceInput=e.target.closest('.npc-distance-fields').querySelector('[data-action-distance]');
-      distanceInput.value=e.target.value;
-      onField(distanceInput);
-    }
+    if(e.target.hasAttribute('data-action-distance') && getP(e.target.dataset.p)!==e.target.value) onField(e.target);
     if(e.target.dataset.p && (e.target.type==='checkbox' || e.target.tagName==='SELECT')) onField(e.target);
   });
   R.addEventListener('keydown', function(e){

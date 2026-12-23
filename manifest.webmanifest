@@ -8,8 +8,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#18141f",
-  "theme_color": "#18141f",
+  "background_color": "#141A24",
+  "theme_color": "#141A24",
   "categories": ["games", "utilities"],
   "icons": [
     {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
