@@ -86,13 +86,16 @@ form input{flex:1;min-width:0}
   width:34px;
   height:var(--npc-add-control-height);
   padding:0;
-  border:1px solid var(--brass);
+  border:1px solid;
   border-radius:8px;
-  background:var(--brass);
-  color:var(--bg);
   font-size:21px;
   font-weight:700;
   line-height:1;
+}
+.npc-add-button,.damage-buttons [data-damage-op="roll"]{
+  border-color:var(--brass);
+  background:var(--brass);
+  color:var(--bg);
 }
 .npc-add-button:disabled{opacity:.5;cursor:default}
 @media(max-width:360px){
@@ -369,7 +372,7 @@ body.has-mini-fight .view.on{margin-left:220px;width:calc(100% - 220px)}
 .npc-damage-toggle{display:flex;align-items:center;gap:4px;min-height:38px;margin:0 0 10px;white-space:nowrap}
 .npc-damage-toggle input{margin:0;accent-color:var(--brass)}
 .npc-damage-fields{margin-bottom:8px}
-.npc-damage-row{display:grid;grid-template-columns:4.3rem 4.3rem 4.3rem minmax(0,1fr) auto;align-items:end;gap:4px 6px;max-width:32rem;margin-bottom:6px}
+.npc-damage-row{display:grid;grid-template-columns:4.3rem 6.8rem 4.3rem minmax(0,1fr) auto;align-items:end;gap:4px 6px;max-width:32rem;margin-bottom:6px}
 .npc-damage-row label{min-width:0;font-size:12px}
 .npc-damage-row :is(input,select){display:block;width:100%;min-width:0;padding-inline:5px}
 .npc-damage-row button{height:34px}

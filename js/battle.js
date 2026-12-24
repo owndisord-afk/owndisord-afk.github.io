@@ -190,11 +190,12 @@ function actionDistanceHTML(action,visible){
   return distance?' <span class="action-distance">'+distance+'&nbsp;фт.</span>':'';
 }
 var DAMAGE_DICE=[4,6,8,10,12,20,100];
-var damageRolls=new Map(), damageFightId;
+var damageRolls=new Map(), damageTurn=null;
 function damageRows(action){
   return action.damageEnabled===true && Array.isArray(action.damage) ? action.damage.filter(function(row){
     return row && Number.isInteger(row.count) && row.count>=0 && row.count<=100 &&
-      DAMAGE_DICE.includes(row.sides) && Number.isFinite(row.modifier) && !!row.type;
+      (DAMAGE_DICE.includes(row.sides) || (row.sides===0 && row.count===0)) &&
+      Number.isFinite(row.modifier) && !!row.type;
   }).map(function({count,sides,modifier,type}){
     return {count:count,sides:sides,modifier:modifier,type:type};
   }) : [];
@@ -311,7 +312,7 @@ function onDamageRoll(button,creature){
     });
   }
   if(button.dataset.damageOp==='roll'){
-    roll={signature:signature,base:rollDice(),critical:null,divisor:1};
+    roll={creatureId:creature.id,signature:signature,base:rollDice(),critical:null,divisor:1};
     damageRolls.set(key,roll);
   }else if(roll?.signature!==signature){
     return;
@@ -449,7 +450,14 @@ function npcTurnStatLayout(c,open){
   return c && c.id!==S.turn ? {collapsed:STAT_COLLAPSED,open:open} : undefined;
 }
 function renderStat(){
-  if(damageFightId!==S.fightId){damageFightId=S.fightId;damageRolls.clear();}
+  if(damageTurn?.fightId!==S.fightId){
+    damageRolls.clear();
+  }else if(damageTurn?.id && (damageTurn.id!==S.turn || damageTurn.round!==S.round)){
+    damageRolls.forEach(function(roll,key){
+      if(roll.creatureId===damageTurn.id) damageRolls.delete(key);
+    });
+  }
+  damageTurn={fightId:S.fightId,id:S.turn,round:S.round};
   var cur = '', rest = '', list=$('statAll');
   var opened=new Set(Array.from(list.querySelectorAll('.stat-details[open]'),function(details){
     return details.parentElement.dataset.id;

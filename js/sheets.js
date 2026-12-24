@@ -210,9 +210,11 @@ function damageFields(path,action){
   if(action.damageEnabled!==true) return '';
   return '<div class="npc-damage-fields" data-damage-path="'+path+'damage">'+(action.damage||[]).map(function(row,i){
     var prefix=path+'damage.'+i+'.';
+    var fixed=row.sides===0;
     return '<div class="npc-damage-row">'+
-      '<label>Кубиков<input type="number" min="0" max="100" step="1" required data-num="1" data-p="'+prefix+'count" value="'+escA(row.count)+'"></label>'+
-      '<label>Кубик<select data-num="1" data-p="'+prefix+'sides">'+DAMAGE_DICE.map(function(sides){
+      '<label>Кубиков<input type="number" min="0" max="100" step="1" required data-damage-count data-num="1" data-p="'+prefix+'count" value="'+escA(row.count)+'"'+(fixed?' disabled':'')+'></label>'+
+      '<label>Кубик<select data-damage-die data-num="1" data-p="'+prefix+'sides">'+
+      '<option value="0"'+(fixed?' selected':'')+'>Без кубика</option>'+DAMAGE_DICE.map(function(sides){
         return '<option value="'+sides+'"'+(+row.sides===sides?' selected':'')+'>к'+sides+'</option>';
       }).join('')+'</select></label>'+
       '<label>Мод.<input type="number" step="any" required data-num="1" aria-label="Модификатор" data-p="'+prefix+'modifier" value="'+escA(row.modifier)+'"></label>'+
@@ -374,6 +376,16 @@ function bindSheet(R){
     activeSheetDraft.dirty = true;
     var v = el.type==='checkbox' ? el.checked : el.value;
     if(el.dataset.num) v = v==='' ? '' : +v;
+    if(el.hasAttribute('data-damage-die')){
+      var count=el.closest('.npc-damage-row').querySelector('[data-damage-count]');
+      var fixed=v===0;
+      if(fixed || getP(el.dataset.p)===0){
+        var diceCount=fixed?0:1;
+        setP(count.dataset.p,diceCount);
+        count.value=diceCount;
+      }
+      count.disabled=fixed;
+    }
     setP(el.dataset.p, v);
     if(el.hasAttribute('data-damage-toggle') && v){
       var action=getP(el.dataset.p.replace(/.damageEnabled$/,''));
