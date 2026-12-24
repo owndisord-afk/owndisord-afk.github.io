@@ -111,6 +111,10 @@ function listHTML(){
 
 function sheetHTML(n){
   var st = n.stats||{}, h = '', pb = numOf(n.cr)||0;
+  var npc=HK==='npc';
+  function actionDamage(action){
+    return npc?damageFormulaHTML(damageRows(action)):'';
+  }
   h += '<div class="bar" style="justify-content:space-between"><h1>'+esc(n.name)+'</h1><div class="bar"><a class="btn" href="#'+HK+'">К списку</a>'+(canAccessPc(n.id)?'<a class="btn" href="#'+HK+'/'+n.id+'/edit">Редактировать</a>':'')+'</div></div>';
   if(n.tokenImage||n.image) h += '<img class="npc-sheet-image" src="'+escA(n.tokenImage||n.image)+'" alt="'+escA(n.name)+'">';
   var speeds = HK==='npc' ? npcSpeedLabels(n) : [];
@@ -131,12 +135,12 @@ function sheetHTML(n){
   if(n.desc) h += '<div class="blk"><b>Описание</b><p style="white-space:pre-wrap">'+esc(n.desc)+'</p></div>';
   (n.abilities||[]).forEach(function(a){
     var act = actionBadgeHTML(a.action);
-    h += '<div class="blk">'+act+'<b>'+esc(a.name||'Способность')+'</b>'+(a.tr?' <span class="note">'+a.trn+' '+(a.trp==='round'?'р/раунд':'р/день')+'</span> '+new Array((+a.trn||1)+1).join('<span class="slot"></span>'):'')+rechargeNote(a)+(a.note?'<div class="note" style="margin-top:5px">'+esc(a.note)+'</div>':'')+'<p style="white-space:pre-wrap;margin:6px 0 0">'+esc(a.text||'')+'</p></div>';
+    h += '<div class="blk">'+act+'<b>'+esc(a.name||'Способность')+'</b>'+actionDistanceHTML(a,npc)+(a.tr?' <span class="note">'+a.trn+' '+(a.trp==='round'?'р/раунд':'р/день')+'</span> '+new Array((+a.trn||1)+1).join('<span class="slot"></span>'):'')+rechargeNote(a)+actionDamage(a)+(a.note?'<div class="note" style="margin-top:5px">'+esc(a.note)+'</div>':'')+'<p style="white-space:pre-wrap;margin:6px 0 0">'+esc(a.text||'')+'</p></div>';
   });
-  (n.attacks||[]).forEach(function(a){ var act = actionBadgeHTML(a.action); h += '<div class="blk">'+act+'<b>'+esc(a.name||'Атака')+'</b>'+(a.hit?' <span class="note">на попадание '+esc(a.hit)+'</span>':'')+(HK==='npc'?rechargeNote(a):'')+(a.note?'<div class="note" style="margin-top:5px">'+esc(a.note)+'</div>':'')+'<p style="white-space:pre-wrap;margin:6px 0 0">'+esc(a.text||'')+'</p></div>'; });
+  (n.attacks||[]).forEach(function(a){ var act = actionBadgeHTML(a.action); h += '<div class="blk">'+act+'<b>'+esc(a.name||'Атака')+'</b>'+actionDistanceHTML(a,npc)+(a.hit?' <span class="note">на попадание '+esc(a.hit)+'</span>':'')+(npc?rechargeNote(a):'')+actionDamage(a)+(a.note?'<div class="note" style="margin-top:5px">'+esc(a.note)+'</div>':'')+'<p style="white-space:pre-wrap;margin:6px 0 0">'+esc(a.text||'')+'</p></div>'; });
   if((n.lactions||[]).length || n.la){
     h += '<div class="blk"><b>Легендарные действия</b> <span class="note">очков ЛД: '+dash(n.la)+'</span>';
-    (n.lactions||[]).forEach(function(a){ h += '<div style="margin-top:8px"><b>'+esc(a.name||'Действие')+'</b> <span class="note">стоимость '+(a.cost||1)+'</span>'+(a.note?'<div class="note">'+esc(a.note)+'</div>':'')+(a.text?'<p style="white-space:pre-wrap;margin:4px 0 0">'+esc(a.text)+'</p>':'')+'</div>'; });
+    (n.lactions||[]).forEach(function(a){ h += '<div style="margin-top:8px"><b>'+esc(a.name||'Действие')+'</b>'+actionDistanceHTML(a,npc)+' <span class="note">стоимость '+(a.cost||1)+'</span>'+actionDamage(a)+(a.note?'<div class="note">'+esc(a.note)+'</div>':'')+(a.text?'<p style="white-space:pre-wrap;margin:4px 0 0">'+esc(a.text)+'</p>':'')+'</div>'; });
     h += '</div>';
   }
   return h;
@@ -194,7 +198,7 @@ function actionNameField(path,label,action){
   var listId='distance-'+path.replaceAll('.','-')+'list', control='';
   if(action.distanceEnabled===true){
     control='<div class="npc-distance-entry"><input data-p="'+path+'distance" data-action-distance role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="'+listId+'"'+
-      ' aria-label="Обычная и дальняя дистанция в футах" autocomplete="off" placeholder="20/60" value="'+escA(action.distance||'')+'">'+
+      ' aria-label="Дистанция в футах" autocomplete="off" placeholder="60 или 20/60" value="'+escA(action.distance||'')+'">'+
       '<ul class="aclist npc-distance-list" id="'+listId+'" role="listbox" aria-label="Пресеты дистанции" hidden></ul></div>';
   }
   return '<div class="npc-action-name">'+name+toggle+control+'</div>';

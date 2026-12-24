@@ -202,8 +202,34 @@ function damageRows(action){
 function damageSigned(value){
   return value<0?' − '+Math.abs(value):' + '+value;
 }
-function damageFormula(row){
-  return row.count ? row.count+'к'+row.sides+(row.modifier?damageSigned(row.modifier):'') : String(row.modifier);
+function damageFormula(row,compact){
+  var modifier=row.modifier?damageSigned(row.modifier):'';
+  return row.count ? row.count+'к'+row.sides+(compact?modifier.replaceAll(' ',''):modifier) : String(row.modifier);
+}
+function damageColorStyle(type){
+  var accent=damageTypeColor(type);
+  var channels=accent.slice(1).match(/../g).map(function(part){return parseInt(part,16);});
+  var luminance=channels.reduce(function(sum,channel,i){
+    var srgb=channel/255, linear=srgb<=0.04045?srgb/12.92:Math.pow((srgb+0.055)/1.055,2.4);
+    return sum+linear*[0.2126,0.7152,0.0722][i];
+  },0);
+  // Keep dark custom swatches recognizable and use a lighter tint for readable text.
+  var ink=luminance>=0.34?accent:'color-mix(in srgb,'+accent+' 35%,var(--text))';
+  return ' style="--damage-color:'+accent+';--damage-ink:'+ink+'"';
+}
+function damageFormulaHTML(rows){
+  if(!rows.length) return '';
+  return '<span class="damage-formula">'+rows.map(function(row,index){
+    return '<span>'+(index?' <span class="damage-formula-plus">+</span> ':'')+
+      '<span class="damage-formula-type"'+damageColorStyle(row.type)+'>'+esc(damageFormula(row,true)+' '+row.type)+'</span></span>';
+  }).join('')+'</span>';
+}
+function combatActionDamage(c,action,category,index,preview,visible){
+  var rows=visible?damageRows(action):[];
+  return {
+    formula:damageFormulaHTML(rows),
+    controls:!preview && rows.length?combatDamageHTML(c,action,category,index,rows):''
+  };
 }
 function damageRollKey(creature,action,category,index){
   return JSON.stringify([creature.id,creature.npcId,action.damageId||[category,index]]);
@@ -211,28 +237,39 @@ function damageRollKey(creature,action,category,index){
 function damageResult(roll,rows){
   if(!roll) return '';
   var byType=new Map();
-  var detail=rows.map(function(row,i){
+  rows.forEach(function(row,i){
     var dice=roll.base[i], extra=roll.critical?.[i]||[];
     var sum=dice.concat(extra).reduce(function(total,die){return total+die;},row.modifier);
-    if(!byType.has(row.type)) byType.set(row.type,[]);
-    byType.get(row.type).push(sum);
-    var calculation=dice.join(' + ')+(extra.length?' + ('+extra.join(' + ')+') крит':'');
-    if(dice.length) calculation+=damageSigned(row.modifier)+' = ';
-    return '<span>'+esc(damageFormula(row)+' = '+calculation+sum+' '+row.type)+'</span>';
+    if(!byType.has(row.type)) byType.set(row.type,{sums:[],lines:[]});
+    var group=byType.get(row.type);
+    group.sums.push(sum);
+    if(row.type===roll.detailType){
+      var calculation=dice.join(' + ')+(extra.length?' + ('+extra.join(' + ')+') крит':'');
+      if(dice.length) calculation+=damageSigned(row.modifier)+' = ';
+      group.lines.push(damageFormula(row)+' = '+calculation+sum+' '+row.type);
+    }
   });
-  var totals=Array.from(byType,function([type,sums]){
+  var details='';
+  var totals=Array.from(byType,function([type,{sums,lines}]){
+    var open=roll.detailType===type;
     var raw=sums.reduce(function(total,sum){return total+sum;},0);
     var nonnegative=Math.max(0,raw);
     var total=roll.divisor===1?nonnegative:Math.floor(nonnegative/roll.divisor);
-    if(sums.length>1 || raw<0 || roll.divisor!==1){
-      var steps=sums.length>1?sums.map(function(sum){return sum<0?'('+sum+')':sum;}).join(' + ')+' = '+raw:String(raw);
-      if(raw<0) steps+=' → '+nonnegative;
-      if(roll.divisor!==1) steps+='; ⌊'+nonnegative+' / '+roll.divisor+'⌋ = '+total;
-      detail.push('<span>'+esc(type+': '+steps)+'</span>');
+    if(open){
+      if(sums.length>1 || raw<0 || roll.divisor!==1){
+        var steps=sums.length>1?sums.map(function(sum){return sum<0?'('+sum+')':sum;}).join(' + ')+' = '+raw:String(raw);
+        if(raw<0) steps+=' → '+nonnegative;
+        if(roll.divisor!==1) steps+='; ⌊'+nonnegative+' / '+roll.divisor+'⌋ = '+total;
+        lines.push(type+': '+steps);
+      }
+      details='<small class="damage-calculation"'+damageColorStyle(type)+'>'+
+        lines.map(function(line){return '<span>'+esc(line)+'</span>';}).join('')+'</small>';
     }
-    return total+' '+type;
+    return '<button type="button" class="damage-chip" data-damage-detail="'+escA(type)+'" aria-expanded="'+open+
+      '" aria-label="'+escA(total+' '+type+', расчёт урона')+'"'+damageColorStyle(type)+'><b>'+total+'</b> '+esc(type)+
+      '<i class="damage-chip-chevron" aria-hidden="true"></i></button>';
   });
-  return '<strong class="damage-total">'+esc(totals.join(' · '))+'</strong><small class="damage-calculation">'+detail.join('')+'</small>';
+  return '<div class="damage-total">'+totals.join('')+'</div>'+details;
 }
 function showDamageRoll(group,roll,rows){
   group.querySelector('.damage-result').innerHTML=damageResult(roll,rows);
@@ -242,11 +279,7 @@ function showDamageRoll(group,roll,rows){
     button.setAttribute('aria-pressed',String(!!roll && roll.divisor===Number(button.dataset.damageDivisor)));
   });
 }
-function combatDamageHTML(creature,action,category,index,preview){
-  var rows=damageRows(action);
-  if(!rows.length) return '';
-  var formula=rows.map(function(row){return damageFormula(row)+' '+row.type;}).join(' · ');
-  if(preview) return '<div class="damage-formula note">'+esc(formula)+'</div>';
+function combatDamageHTML(creature,action,category,index,rows){
   var roll=damageRolls.get(damageRollKey(creature,action,category,index));
   if(roll?.signature!==JSON.stringify(rows)) roll=null;
   function button(op,label,icon,disabled,attributes){
@@ -257,8 +290,8 @@ function combatDamageHTML(creature,action,category,index,preview){
     return button('divide',label,icon,!roll,' data-damage-divisor="'+divisor+'" aria-pressed="'+(roll?.divisor===divisor)+'"');
   }
   return '<div class="combat-damage" data-damage-category="'+category+'" data-damage-index="'+index+'">'+
-    '<div class="damage-formula note">'+esc(formula)+'</div><div class="damage-buttons">'+
-    button('roll','Бросить урон','⚄')+button('critical','Критический урон','✦',!roll||!!roll.critical)+
+    '<div class="damage-buttons">'+
+    button('roll','Бросить урон','⚄')+button('critical','Критический урон','20',!roll||!!roll.critical)+
     fraction(2,'Половина урона','½')+fraction(4,'Четверть урона','¼')+
     '</div><div class="damage-result" aria-live="polite">'+damageResult(roll,rows)+'</div></div>';
 }
@@ -271,6 +304,7 @@ function onDamageRoll(button,creature){
   var rows=damageRows(action), signature=JSON.stringify(rows);
   if(!rows.length) return;
   var key=damageRollKey(creature,action,category,index), roll=damageRolls.get(key);
+  var detailType=button.dataset.damageDetail, restoreFocus=button===document.activeElement;
   function rollDice(){
     return rows.map(function(row){
       return Array.from({length:row.count},function(){return 1+Math.floor(Math.random()*row.sides);});
@@ -281,6 +315,8 @@ function onDamageRoll(button,creature){
     damageRolls.set(key,roll);
   }else if(roll?.signature!==signature){
     return;
+  }else if(detailType!==undefined){
+    roll.detailType=roll.detailType===detailType?null:detailType;
   }else if(button.dataset.damageOp==='critical'){
     if(roll.critical) return;
     roll.critical=rollDice();
@@ -291,6 +327,11 @@ function onDamageRoll(button,creature){
     roll.divisor=roll.divisor===divisor?1:divisor;
   }
   showDamageRoll(group,roll,rows);
+  if(detailType!==undefined && restoreFocus){
+    Array.from(group.querySelectorAll('[data-damage-detail]')).find(function(chip){
+      return chip.dataset.damageDetail===detailType;
+    })?.focus({preventScroll:true});
+  }
 }
 function statHTML(c,N,previewNpc,layout){
   var u=c.used||(c.used={}), mx=npcMaxHp(c,N);
@@ -334,20 +375,24 @@ function statHTML(c,N,previewNpc,layout){
   var sk=skillsLine(N), sv=(N.saves||[]).map(function(k){var st=STATS.filter(function(x){return x[0]===k;})[0];return (st?st[1]:k.toUpperCase())+' '+fm(saveBonus(N,k));});
   blocks.saves=sv.length?'<p style="margin:8px 0 0"><b>Спасброски:</b> '+sv.join(', ')+'</p>':'';
   blocks.skills=sk?'<p style="margin:8px 0 0"><b>Навыки:</b> '+sk+'</p>':'';
-  var ab='', showDistance=isGM() && (combatNpc || previewNpc);
+  var ab='', showNpcAction=isGM() && (combatNpc || previewNpc);
   (N.abilities||[]).forEach(function(a,i){
-    var distance=actionDistanceHTML(a,showDistance);
-    var damage=showDistance?combatDamageHTML(c,a,'abilities',i,previewNpc):'';
-    if(!a.tr&&!a.note&&!a.name&&!a.text&&!distance&&!damage)return;
+    var distance=actionDistanceHTML(a,showNpcAction);
+    var damage=combatActionDamage(c,a,'abilities',i,previewNpc,showNpcAction);
+    if(!a.tr&&!a.note&&!a.name&&!a.text&&!distance&&!damage.formula)return;
     var n=+a.trn||1, used=u.a[i]||0, cells='', period=a.trp==='round'?'р/раунд':'р/день', lk=!!(u.lock&&u.lock[i]);
     if(a.tr)for(var k=0;k<n;k++)cells+='<span class="slot'+(k<used?' used':'')+'" data-su="a" data-i="'+i+'" data-k="'+k+'"></span>';
     var act=actionBadgeHTML(a.action);
     var uses=''; if(a.tr){uses=' <span class="note">'+n+' '+period+'</span> '+cells; if(a.trp==='round') uses+=' <button type="button" class="lockbtn'+(lk?' on':'')+'" data-lock="'+i+'"'+previewDisabled+' title="'+(lk?'Заблокировано от автосброса. Нажми, чтобы разблокировать':'Заблокировать от автосброса в начале раунда')+'">'+(lk?'🔒':'🔓')+'</button>'; }
-    ab+='<p style="margin:8px 0 0">'+act+'<b>'+esc(a.name||'Способность')+'</b>'+distance+uses+(a.note?'<br><span class="note">'+esc(a.note)+'</span>':'')+'</p>'+damage;
+    ab+='<p style="margin:8px 0 0">'+act+'<b>'+esc(a.name||'Способность')+'</b>'+distance+uses+damage.formula+
+      (a.note?(damage.formula?'':'<br>')+'<span class="note">'+esc(a.note)+'</span>':'')+'</p>'+damage.controls;
   });
   (N.attacks||[]).forEach(function(a,i){
     var act=actionBadgeHTML(a.action);
-    ab+='<p style="margin:8px 0 0">'+act+'<b>'+esc(a.name||'Атака')+'</b>'+actionDistanceHTML(a,showDistance)+(a.hit?' <span class="note">'+esc(a.hit)+'</span>':'')+(a.note?'<br><span class="note">'+esc(a.note)+'</span>':'')+'</p>'+(showDistance?combatDamageHTML(c,a,'attacks',i,previewNpc):'');
+    var damage=combatActionDamage(c,a,'attacks',i,previewNpc,showNpcAction);
+    ab+='<p style="margin:8px 0 0">'+act+'<b>'+esc(a.name||'Атака')+'</b>'+actionDistanceHTML(a,showNpcAction)+
+      (a.hit?' <span class="note">'+esc(a.hit)+'</span>':'')+damage.formula+
+      (a.note?(damage.formula?'':'<br>')+'<span class="note">'+esc(a.note)+'</span>':'')+'</p>'+damage.controls;
   });
   blocks.actions=ab?'<hr class="sep">'+ab:'';
   var la='';
@@ -355,7 +400,13 @@ function statHTML(c,N,previewNpc,layout){
     var totL=numOf(N.la)||0,usedL=(u.l||{})[0]||0,leftL=Math.max(0,totL-usedL),cellsL='';
     for(var q=0;q<totL;q++)cellsL+='<span class="slot'+(q<usedL?' used':'')+'" data-su="l" data-i="0" data-k="'+q+'"></span>';
     la='<hr class="sep"><div class="spellhead"><b>Легендарные действия</b><div class="dcbox"><span>Очки ЛД</span><b>'+leftL+'/'+totL+'</b></div></div>'+(totL?'<div style="margin-bottom:6px">'+cellsL+'</div>':'');
-    (N.lactions||[]).forEach(function(a,i){var cost=+a.cost||1,dis=leftL<cost;la+='<button type="button" class="la-act'+(dis?' dis':'')+'" data-la="'+i+'"'+previewDisabled+' title="'+(dis?'Не хватает очков':'Применить: −'+cost+' ОЛД')+'"><span class="cost">−'+cost+'</span><b>'+esc(a.name||'Действие')+'</b>'+actionDistanceHTML(a,showDistance)+(a.note?'<span class="note">'+esc(a.note)+'</span>':'')+'</button>'+(showDistance?combatDamageHTML(c,a,'lactions',i,previewNpc):'');});
+    (N.lactions||[]).forEach(function(a,i){
+      var cost=+a.cost||1, dis=leftL<cost, damage=combatActionDamage(c,a,'lactions',i,previewNpc,showNpcAction);
+      la+='<button type="button" class="la-act'+(dis?' dis':'')+'" data-la="'+i+'"'+previewDisabled+
+        ' title="'+(dis?'Не хватает очков':'Применить: −'+cost+' ОЛД')+'"><span class="cost">−'+cost+'</span><b>'+
+        esc(a.name||'Действие')+'</b>'+actionDistanceHTML(a,showNpcAction)+damage.formula+
+        (a.note?'<span class="note">'+esc(a.note)+'</span>':'')+'</button>'+damage.controls;
+    });
   }
   blocks.legendary=la;
   var spell='', showSpellAction=isGM() && (combatNpc || previewNpc);
@@ -542,7 +593,7 @@ $('stat').addEventListener('keydown', onTrkKey);
 function onSlot(e){
   if(!isGM()) return;
   var box = e.target.closest('[data-id]'), c = box && find(box.dataset.id); if(!c) return;
-  var damageButton=e.target.closest('[data-damage-op]');
+  var damageButton=e.target.closest('[data-damage-op],[data-damage-detail]');
   if(damageButton){onDamageRoll(damageButton,c);return;}
   if(!canEditSharedCombat()) return;
   readNpcLocalFields(c,S.fightId);

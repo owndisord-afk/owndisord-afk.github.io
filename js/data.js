@@ -15,6 +15,10 @@ var DEFAULT_DAMAGE_TYPES=['Дробящий','Колющий','Рубящий','
 function damageTypeName(value){
   return typeof value==='string'?value.trim():'';
 }
+var DEFAULT_DAMAGE_COLOR='#e3b36c';
+function normalizeDamageColor(value){
+  return typeof value==='string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : '';
+}
 var NPC_SPEED_TYPES = [['walk','Передвижение'],['swim','Плавание'],['climb','Лазание'],['fly','Полёт']];
 function npcSpeedLabels(n){
   return NPC_SPEED_TYPES.flatMap(function([key,label]){
@@ -42,12 +46,15 @@ function skillBonus(n,name){
 function saveBonus(n,k){ var ov=n&&n.saveOverrides&&n.saveOverrides[k]; if(ov!==''&&ov!=null&&!isNaN(+ov)) return +ov; var m=statModOf(n,k); return m==null?null:m+(numOf(n.cr)||0); }
 function passiveOf(n){ var ov=n&&n.passiveOverride; if(ov!==''&&ov!=null&&!isNaN(+ov)) return +ov; var b = skillBonus(n,'Внимательность (Восприятие)'); return b==null ? null : 10+b; }
 var DEFAULT_DISTANCE_PRESETS=['20/60','30/120','80/320','100/400','150/600'];
-var DISTANCE_HELP='Укажите две дистанции в футах через дробь, например 20/60. Дальняя должна быть не меньше обычной.';
+var DISTANCE_HELP='Укажите дистанцию в футах, например 60 или 20/60. Дальняя дистанция должна быть не меньше обычной.';
 function normalizeActionDistance(value){
-  var match=typeof value==='string' && value.match(/^\s*(\d+)\s*\/\s*(\d+)\s*$/);
+  var match=typeof value==='string' && value.match(/^\s*(\d+)(?:\s*\/\s*(\d+))?\s*$/);
   if(!match) return '';
-  var near=Number(match[1]), far=Number(match[2]);
-  return Number.isSafeInteger(near) && Number.isSafeInteger(far) && near>0 && far>=near ? near+'/'+far : '';
+  var near=Number(match[1]);
+  if(!Number.isSafeInteger(near) || near<=0) return '';
+  if(match[2]===undefined) return String(near);
+  var far=Number(match[2]);
+  return Number.isSafeInteger(far) && far>=near ? near+'/'+far : '';
 }
 var ACTION_TYPES=[['d','Д','Действие'],['bd','Б','Бонусное действие'],['r','Р','Реакция']];
 function actionBadgeHTML(key,decorative){

@@ -379,17 +379,27 @@ body.has-mini-fight .view.on{margin-left:220px;width:calc(100% - 220px)}
   .npc-damage-row button{grid-column:4;grid-row:2}
 }
 .combat-damage{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;margin:4px 0 7px}
-.damage-formula,.damage-result{min-width:0;overflow-wrap:anywhere}
+.damage-formula{display:flex;flex-wrap:wrap;gap:1px 4px;min-width:0;margin:2px 0;font-size:13px;overflow-wrap:anywhere}
+.damage-formula-plus{color:var(--text)}
+.damage-formula-type,.damage-chip{color:var(--damage-ink,var(--brass))}
 .damage-buttons{display:inline-flex;gap:3px}
 .damage-buttons button{min-width:28px;padding:3px 5px;line-height:1.2}
+.damage-buttons [data-damage-op="critical"]{font-weight:700;font-variant-numeric:tabular-nums}
 .damage-buttons button[aria-pressed="true"]{border-color:var(--brass);color:var(--brass)}
 .damage-buttons button:disabled{opacity:.4;cursor:default}
 .damage-result{display:contents}
-.damage-total{color:var(--brass);font-size:14px}
-.damage-calculation{flex-basis:100%;font-size:11px;color:var(--muted);line-height:1.35;overflow-wrap:anywhere;min-width:0}
+.damage-total{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
+.damage-chip{min-width:0;max-width:100%;padding:2px 6px;border:1px solid color-mix(in srgb,var(--damage-color,var(--brass)) 45%,var(--line));border-radius:5px;background:color-mix(in srgb,var(--damage-color,var(--brass)) 9%,var(--panel2));font-size:12px;line-height:1.2;text-align:left;overflow-wrap:anywhere}
+.damage-chip:hover,.damage-chip[aria-expanded="true"]{border-color:var(--damage-ink,var(--brass));background:color-mix(in srgb,var(--damage-color,var(--brass)) 15%,var(--panel2))}
+.damage-chip b{font-size:15px;font-variant-numeric:tabular-nums}
+.damage-chip-chevron{display:inline-block;width:5px;height:5px;margin:0 2px 2px 5px;border:solid currentColor;border-width:0 1px 1px 0;transform:rotate(45deg)}
+.damage-chip[aria-expanded="true"] .damage-chip-chevron{transform:rotate(225deg);vertical-align:-2px}
+.damage-calculation{flex-basis:100%;min-width:0;padding:3px 6px;border-inline-start:2px solid var(--damage-ink,var(--brass));font-size:11px;color:var(--muted);line-height:1.35;overflow-wrap:anywhere}
 .damage-calculation span{display:block}
 .settings-list{max-width:520px}
 .settings-list-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:0 0 8px}
+.settings-damage-row{grid-template-columns:minmax(0,1fr) 42px auto;align-items:stretch}
+.settings-damage-row input[type=color]{width:100%;min-height:34px;height:100%;padding:4px;cursor:pointer}
 .npc-defense-input{position:relative;display:inline-block;max-width:100%}
 .npc-defense-input input{max-width:100%}
 .npc-defense-list{position:absolute;inset:100% 0 auto;min-width:0;max-height:min(13rem,40vh)}
