@@ -199,6 +199,39 @@ function actionNameField(path,label,action){
   }
   return '<div class="npc-action-name">'+name+toggle+control+'</div>';
 }
+function damageToggle(path,action){
+  return '<label class="npc-damage-toggle"><input type="checkbox" data-p="'+path+'damageEnabled" data-re="1" data-damage-toggle'+(action.damageEnabled===true?' checked':'')+'> Урон</label>';
+}
+function damageFields(path,action){
+  if(action.damageEnabled!==true) return '';
+  return '<div class="npc-damage-fields" data-damage-path="'+path+'damage">'+(action.damage||[]).map(function(row,i){
+    var prefix=path+'damage.'+i+'.';
+    return '<div class="npc-damage-row">'+
+      '<label>Кубиков<input type="number" min="0" max="100" step="1" required data-num="1" data-p="'+prefix+'count" value="'+escA(row.count)+'"></label>'+
+      '<label>Кубик<select data-num="1" data-p="'+prefix+'sides">'+DAMAGE_DICE.map(function(sides){
+        return '<option value="'+sides+'"'+(+row.sides===sides?' selected':'')+'>к'+sides+'</option>';
+      }).join('')+'</select></label>'+
+      '<label>Мод.<input type="number" step="any" required data-num="1" aria-label="Модификатор" data-p="'+prefix+'modifier" value="'+escA(row.modifier)+'"></label>'+
+      '<label>Вид урона<select required data-damage-type data-p="'+prefix+'type">'+damageTypeOptions(row.type)+'</select></label>'+
+      '<button type="button" class="small" data-a="rmNpcDamage" data-i="'+i+'" title="Убрать строку урона" aria-label="Убрать строку урона">×</button></div>';
+  }).join('')+'<button type="button" class="small" data-a="addNpcDamage">Добавить урон</button></div>';
+}
+function damageTypeOptions(selected){
+  var presets=settingsSaved?.damage||DEFAULT_DAMAGE_TYPES;
+  var options=presets.map(function(type){return [type,type];});
+  if(selected && !presets.includes(selected)) options.unshift([selected,selected+' (сохранено)']);
+  return '<option value="">Выберите вид</option>'+options.map(function([type,label]){
+    return '<option value="'+escA(type)+'"'+(type===selected?' selected':'')+'>'+esc(label)+'</option>';
+  }).join('');
+}
+function refreshDamageTypeOptions(){
+  $('npcRoot').querySelectorAll('[data-damage-type]').forEach(function(select){
+    select.innerHTML=damageTypeOptions(select.value);
+  });
+}
+function defaultDamageRow(){
+  return {count:1,sides:6,modifier:0,type:''};
+}
 function rechargeFields(path,action){
   return '<div class="fld"><label><input type="checkbox" data-p="'+path+'rc" data-re="1" style="width:auto"'+(action.rc?' checked':'')+'> Перезарядка</label>'+
     (action.rc?'<div class="chips">'+[4,5,6].map(function(value){
@@ -284,20 +317,20 @@ function formHTML(){
   h += '<div class="fld"><label>Описание</label><textarea data-p="desc">'+esc(e.desc||'')+'</textarea></div>';
   e.abilities.forEach(function(a,i){
     var P = 'abilities.'+i+'.';
-    h += '<div class="blk"><div class="bar" style="justify-content:space-between"><b>Способность</b><button class="small" data-move-ab="'+i+'" data-dir="-1" title="Вверх">↑</button><button class="small" data-move-ab="'+i+'" data-dir="1" title="Вниз">↓</button><button class="small" data-a="rmAb" data-i="'+i+'">Удалить</button></div>'+actionNameField(P,'Название',a)+'<div class="fld"><label>Тип действия</label><select data-p="'+P+'action"><option value="">—</option>'+actionTypeOptions(a.action)+'</select></div><div class="fld note-field"><label>Краткая заметка</label><textarea data-p="'+P+'note">'+esc(a.note||'')+'</textarea></div>'
+    h += '<div class="blk"><div class="bar" style="justify-content:space-between"><b>Способность</b><button class="small" data-move-ab="'+i+'" data-dir="-1" title="Вверх">↑</button><button class="small" data-move-ab="'+i+'" data-dir="1" title="Вниз">↓</button><button class="small" data-a="rmAb" data-i="'+i+'">Удалить</button></div>'+actionNameField(P,'Название',a)+(HK==='npc'?'<div class="npc-damage-heading">':'')+'<div class="fld"><label>Тип действия</label><select data-p="'+P+'action"><option value="">—</option>'+actionTypeOptions(a.action)+'</select></div>'+(HK==='npc'?damageToggle(P,a)+'</div>'+damageFields(P,a):'')+'<div class="fld note-field"><label>Краткая заметка</label><textarea data-p="'+P+'note">'+esc(a.note||'')+'</textarea></div>'
       +'<div class="fld"><label><input type="checkbox" data-p="'+P+'tr" data-re="1" style="width:auto"'+(a.tr?' checked':'')+'> Трекер</label>'+(a.tr?'<select data-p="'+P+'trn" data-num="1">'+[1,2,3,4,5,6].map(function(c){ return '<option value="'+c+'"'+((+a.trn||1)===c?' selected':'')+'>'+c+' раз</option>'; }).join('')+'</select><select data-p="'+P+'trp"><option value="day"'+(a.trp!=='round'?' selected':'')+'>в день</option><option value="round"'+(a.trp==='round'?' selected':'')+'>за раунд</option></select>':'')+'</div>'
       +rechargeFields(P,a)+'</div>';
   });
   h += '<button data-a="addAb">Добавить способность</button>';
   e.attacks.forEach(function(a,i){
     var P = 'attacks.'+i+'.';
-    h += '<div class="blk"><div class="bar" style="justify-content:space-between"><b>Атака</b><button class="small" data-move-at="'+i+'" data-dir="-1" title="Вверх">↑</button><button class="small" data-move-at="'+i+'" data-dir="1" title="Вниз">↓</button><button class="small" data-a="rmAt" data-i="'+i+'">Удалить</button></div>'+actionNameField(P,'Название атаки',a)+F(P+'hit','На попадание',a.hit)+'<div class="fld"><label>Тип действия</label><select data-p="'+P+'action"><option value="">—</option>'+actionTypeOptions(a.action)+'</select></div><div class="fld note-field"><label>Краткая заметка</label><textarea data-p="'+P+'note">'+esc(a.note||'')+'</textarea></div>'+(HK==='npc'?rechargeFields(P,a):'')+'</div>';
+    h += '<div class="blk"><div class="bar" style="justify-content:space-between"><b>Атака</b><button class="small" data-move-at="'+i+'" data-dir="-1" title="Вверх">↑</button><button class="small" data-move-at="'+i+'" data-dir="1" title="Вниз">↓</button><button class="small" data-a="rmAt" data-i="'+i+'">Удалить</button></div>'+actionNameField(P,'Название атаки',a)+(HK==='npc'?'<div class="npc-damage-heading">'+F(P+'hit','На попадание',a.hit)+damageToggle(P,a)+'</div>'+damageFields(P,a):F(P+'hit','На попадание',a.hit))+'<div class="fld"><label>Тип действия</label><select data-p="'+P+'action"><option value="">—</option>'+actionTypeOptions(a.action)+'</select></div><div class="fld note-field"><label>Краткая заметка</label><textarea data-p="'+P+'note">'+esc(a.note||'')+'</textarea></div>'+(HK==='npc'?rechargeFields(P,a):'')+'</div>';
   });
   h += ' <button data-a="addAt">Добавить атаку</button>';
   h += '<div class="blk"><b>Легендарные действия</b><div class="fld"><label>Очков ЛД в пуле (обновляется в начале хода непися)</label><input type="number" min="0" data-p="la" data-num="1" style="width:120px" value="'+escA(e.la==null?'':e.la)+'"></div>';
   (e.lactions||[]).forEach(function(a,i){
     var P = 'lactions.'+i+'.';
-    h += '<div class="blk" style="background:var(--panel2)"><div class="bar" style="justify-content:space-between"><b>Действие</b><button class="small" data-a="rmLa" data-i="'+i+'">Удалить</button></div>'+actionNameField(P,'Название',a)+'<div class="fld"><label>Стоимость (очков ЛД)</label><select data-p="'+P+'cost" data-num="1">'+[1,2,3,4,5].map(function(c){ return '<option value="'+c+'"'+((+a.cost||1)===c?' selected':'')+'>'+c+'</option>'; }).join('')+'</select></div>'+'<div class="fld note-field"><label>Краткое описание (видно в статблоке)</label><textarea data-p="'+P+'note">'+esc(a.note||'')+'</textarea></div>'+'</div>';
+    h += '<div class="blk" style="background:var(--panel2)"><div class="bar" style="justify-content:space-between"><b>Действие</b><button class="small" data-a="rmLa" data-i="'+i+'">Удалить</button></div>'+actionNameField(P,'Название',a)+(HK==='npc'?'<div class="npc-damage-heading">':'')+'<div class="fld"><label>Стоимость (очков ЛД)</label><select data-p="'+P+'cost" data-num="1">'+[1,2,3,4,5].map(function(c){ return '<option value="'+c+'"'+((+a.cost||1)===c?' selected':'')+'>'+c+'</option>'; }).join('')+'</select></div>'+(HK==='npc'?damageToggle(P,a)+'</div>'+damageFields(P,a):'')+'<div class="fld note-field"><label>Краткое описание (видно в статблоке)</label><textarea data-p="'+P+'note">'+esc(a.note||'')+'</textarea></div>'+'</div>';
   });
   h += '<button data-a="addLa">Добавить легендарное действие</button></div>';
   var editorLists=HK==='npc'?NPC_SHEET_LISTS:LISTS;
@@ -338,11 +371,16 @@ function bindSheet(R){
     var v = el.type==='checkbox' ? el.checked : el.value;
     if(el.dataset.num) v = v==='' ? '' : +v;
     setP(el.dataset.p, v);
+    if(el.hasAttribute('data-damage-toggle') && v){
+      var action=getP(el.dataset.p.replace(/.damageEnabled$/,''));
+      if(!action.damage?.length) action.damage=[defaultDamageRow()];
+      if(!action.damageId) action.damageId=crypto.randomUUID();
+    }
     if(el.hasAttribute('data-action-distance')) el.setCustomValidity('');
     if(/^stats\./.test(el.dataset.p) || /^modOverrides\./.test(el.dataset.p) || el.dataset.p==='cr') refreshMods();
     if(el.dataset.re){
       again();
-      if(el.hasAttribute('data-distance-toggle')) R.querySelector('[data-p="'+el.dataset.p+'"]')?.focus({preventScroll:true});
+      if(el.hasAttribute('data-distance-toggle') || el.hasAttribute('data-damage-toggle')) R.querySelector('[data-p="'+el.dataset.p+'"]')?.focus({preventScroll:true});
     }else refreshSheetStatPreview();
   }
   R.addEventListener('input', function(e){
@@ -400,6 +438,16 @@ function bindSheet(R){
     var a = b.dataset.a, i = +b.dataset.i;
     if(b.dataset.moveAb!=null){i=+b.dataset.moveAb;var j=i+(+b.dataset.dir);if(j>=0&&j<ed.abilities.length){var z=ed.abilities[i];ed.abilities[i]=ed.abilities[j];ed.abilities[j]=z;again();}return;}
     if(b.dataset.moveAt!=null){i=+b.dataset.moveAt;var j=i+(+b.dataset.dir);if(j>=0&&j<ed.attacks.length){var z=ed.attacks[i];ed.attacks[i]=ed.attacks[j];ed.attacks[j]=z;again();}return;}
+    if(a==='addNpcDamage' || a==='rmNpcDamage'){
+      var path=b.closest('[data-damage-path]').dataset.damagePath, rows=getP(path);
+      if(a==='addNpcDamage') rows.push(defaultDamageRow());
+      else rows.splice(i,1);
+      if(!rows.length) setP(path+'Enabled',false);
+      again();
+      var next=a==='addNpcDamage'?rows.length-1:Math.min(i,rows.length-1);
+      R.querySelector('[data-p="'+(rows.length?path+'.'+next+'.count':path+'Enabled')+'"]')?.focus();
+      return;
+    }
     if(HK==='npc' && (a==='addNpcSpell' || a==='rmNpcSpell')){
       var level=b.closest('[data-spell-level]').dataset.spellLevel, spells=ed.spells[level];
       var nextIndex;
@@ -443,6 +491,8 @@ function bindSheet(R){
       if(invalidSpeed){ invalidSpeed.reportValidity(); return; }
       var data = JSON.parse(JSON.stringify(ed)); if(HK==='pcs') data.initiativeName=String(data.initiativeName||data.name||'').trim()||data.name; delete data.id;
       if(HK==='npc'){
+        var invalidDamage=R.querySelector('.npc-damage-fields :invalid');
+        if(invalidDamage){invalidDamage.reportValidity();return;}
         var invalidDistance=Array.from(R.querySelectorAll('[data-action-distance]')).find(function(input){return !normalizeActionDistance(input.value);});
         if(invalidDistance){invalidDistance.setCustomValidity(DISTANCE_HELP);invalidDistance.reportValidity();return;}
         [data.abilities,data.attacks,data.lactions].flat().forEach(function(action){

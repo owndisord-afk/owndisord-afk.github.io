@@ -4,7 +4,7 @@ var settingsEdits={}, settingsWrites={}, settingsMessages={}, settingsConflicts=
 var STAT_COLLAPSED_PREFIX='collapsed:';
 var SETTINGS_LIST_EDITORS={
   distance:{label:'Дистанция',field:'distancePresets',save:'saveDistancePresets',add:'addDistancePreset',addLabel:'Добавить пресет',itemLabel:'Пресет',placeholder:'20/60',hint:DISTANCE_HELP,normalize:normalizeActionDistance,emptyError:DISTANCE_HELP,duplicateError:'Такой пресет уже есть.',success:'Дистанции сохранены.'},
-  damage:{label:'Урон',field:'damageTypes',save:'saveDamageTypes',add:'addDamageType',addLabel:'Добавить тип урона',itemLabel:'Тип урона',placeholder:'Название типа урона',hint:'Подсказки для уязвимости, сопротивления и иммунитета к урону в карточках НПС.',normalize:damageTypeName,emptyError:'Введите название типа урона.',duplicateError:'Такой тип урона уже есть.',success:'Типы урона сохранены.'}
+  damage:{label:'Урон',field:'damageTypes',save:'saveDamageTypes',add:'addDamageType',addLabel:'Добавить тип урона',itemLabel:'Тип урона',placeholder:'Название типа урона',hint:'Виды для бросков урона и подсказки для уязвимости, сопротивления и иммунитета к урону в карточках НПС.',normalize:damageTypeName,emptyError:'Введите название типа урона.',duplicateError:'Такой тип урона уже есть.',success:'Типы урона сохранены.'}
 };
 function settingsPage(){return location.hash.split('/')[0]==='#settings'?(location.hash.split('/')[1]||'').split('?')[0]:'';}
 function readCombatSettings(data){
@@ -55,7 +55,10 @@ function acceptCombatSettings(doc){
     if(!settingsEdits[kind]) settingsListDrafts[kind]=next[kind].slice();
   });
   if(isGM() && (!before || settingsValue(before,'conditions')!==settingsValue(next,'conditions'))) refreshDefenseSuggestions('condition');
-  if(isGM() && (!before || settingsValue(before,'damage')!==settingsValue(next,'damage'))) refreshDefenseSuggestions('damage');
+  if(isGM() && (!before || settingsValue(before,'damage')!==settingsValue(next,'damage'))){
+    refreshDefenseSuggestions('damage');
+    refreshDamageTypeOptions();
+  }
   if(isGM() && (!before || settingsValue(before,'distance')!==settingsValue(next,'distance'))) refreshNpcDistancePresets();
   if(isGM() && (page==='conditions'||page==='statblock'||Object.hasOwn(SETTINGS_LIST_EDITORS,page)) && !settingsEdits[page] &&
     (!before || settingsValue(before,page)!==settingsValue(next,page))) renderSettings();

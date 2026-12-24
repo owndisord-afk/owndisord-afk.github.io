@@ -189,6 +189,109 @@ function actionDistanceHTML(action,visible){
   var distance=visible && action.distanceEnabled===true && normalizeActionDistance(action.distance);
   return distance?' <span class="action-distance">'+distance+'&nbsp;фт.</span>':'';
 }
+var DAMAGE_DICE=[4,6,8,10,12,20,100];
+var damageRolls=new Map(), damageFightId;
+function damageRows(action){
+  return action.damageEnabled===true && Array.isArray(action.damage) ? action.damage.filter(function(row){
+    return row && Number.isInteger(row.count) && row.count>=0 && row.count<=100 &&
+      DAMAGE_DICE.includes(row.sides) && Number.isFinite(row.modifier) && !!row.type;
+  }).map(function({count,sides,modifier,type}){
+    return {count:count,sides:sides,modifier:modifier,type:type};
+  }) : [];
+}
+function damageSigned(value){
+  return value<0?' − '+Math.abs(value):' + '+value;
+}
+function damageFormula(row){
+  return row.count ? row.count+'к'+row.sides+(row.modifier?damageSigned(row.modifier):'') : String(row.modifier);
+}
+function damageRollKey(creature,action,category,index){
+  return JSON.stringify([creature.id,creature.npcId,action.damageId||[category,index]]);
+}
+function damageResult(roll,rows){
+  if(!roll) return '';
+  var byType=new Map();
+  var detail=rows.map(function(row,i){
+    var dice=roll.base[i], extra=roll.critical?.[i]||[];
+    var sum=dice.concat(extra).reduce(function(total,die){return total+die;},row.modifier);
+    if(!byType.has(row.type)) byType.set(row.type,[]);
+    byType.get(row.type).push(sum);
+    var calculation=dice.join(' + ')+(extra.length?' + ('+extra.join(' + ')+') крит':'');
+    if(dice.length) calculation+=damageSigned(row.modifier)+' = ';
+    return '<span>'+esc(damageFormula(row)+' = '+calculation+sum+' '+row.type)+'</span>';
+  });
+  var totals=Array.from(byType,function([type,sums]){
+    var raw=sums.reduce(function(total,sum){return total+sum;},0);
+    var nonnegative=Math.max(0,raw);
+    var total=roll.divisor===1?nonnegative:Math.floor(nonnegative/roll.divisor);
+    if(sums.length>1 || raw<0 || roll.divisor!==1){
+      var steps=sums.length>1?sums.map(function(sum){return sum<0?'('+sum+')':sum;}).join(' + ')+' = '+raw:String(raw);
+      if(raw<0) steps+=' → '+nonnegative;
+      if(roll.divisor!==1) steps+='; ⌊'+nonnegative+' / '+roll.divisor+'⌋ = '+total;
+      detail.push('<span>'+esc(type+': '+steps)+'</span>');
+    }
+    return total+' '+type;
+  });
+  return '<strong class="damage-total">'+esc(totals.join(' · '))+'</strong><small class="damage-calculation">'+detail.join('')+'</small>';
+}
+function showDamageRoll(group,roll,rows){
+  group.querySelector('.damage-result').innerHTML=damageResult(roll,rows);
+  group.querySelector('[data-damage-op="critical"]').disabled=!roll || !!roll.critical;
+  group.querySelectorAll('[data-damage-divisor]').forEach(function(button){
+    button.disabled=!roll;
+    button.setAttribute('aria-pressed',String(!!roll && roll.divisor===Number(button.dataset.damageDivisor)));
+  });
+}
+function combatDamageHTML(creature,action,category,index,preview){
+  var rows=damageRows(action);
+  if(!rows.length) return '';
+  var formula=rows.map(function(row){return damageFormula(row)+' '+row.type;}).join(' · ');
+  if(preview) return '<div class="damage-formula note">'+esc(formula)+'</div>';
+  var roll=damageRolls.get(damageRollKey(creature,action,category,index));
+  if(roll?.signature!==JSON.stringify(rows)) roll=null;
+  function button(op,label,icon,disabled,attributes){
+    return '<button type="button" class="small" data-damage-op="'+op+'" title="'+label+'" aria-label="'+label+'"'+
+      (disabled?' disabled':'')+(attributes||'')+'>'+icon+'</button>';
+  }
+  function fraction(divisor,label,icon){
+    return button('divide',label,icon,!roll,' data-damage-divisor="'+divisor+'" aria-pressed="'+(roll?.divisor===divisor)+'"');
+  }
+  return '<div class="combat-damage" data-damage-category="'+category+'" data-damage-index="'+index+'">'+
+    '<div class="damage-formula note">'+esc(formula)+'</div><div class="damage-buttons">'+
+    button('roll','Бросить урон','⚄')+button('critical','Критический урон','✦',!roll||!!roll.critical)+
+    fraction(2,'Половина урона','½')+fraction(4,'Четверть урона','¼')+
+    '</div><div class="damage-result" aria-live="polite">'+damageResult(roll,rows)+'</div></div>';
+}
+function onDamageRoll(button,creature){
+  if(creature.pc || button.disabled) return;
+  var group=button.closest('.combat-damage');
+  var category=group.dataset.damageCategory, index=Number(group.dataset.damageIndex);
+  var action=npcOf(creature)?.[category]?.[index];
+  if(!action) return;
+  var rows=damageRows(action), signature=JSON.stringify(rows);
+  if(!rows.length) return;
+  var key=damageRollKey(creature,action,category,index), roll=damageRolls.get(key);
+  function rollDice(){
+    return rows.map(function(row){
+      return Array.from({length:row.count},function(){return 1+Math.floor(Math.random()*row.sides);});
+    });
+  }
+  if(button.dataset.damageOp==='roll'){
+    roll={signature:signature,base:rollDice(),critical:null,divisor:1};
+    damageRolls.set(key,roll);
+  }else if(roll?.signature!==signature){
+    return;
+  }else if(button.dataset.damageOp==='critical'){
+    if(roll.critical) return;
+    roll.critical=rollDice();
+    roll.divisor=1;
+    group.querySelector('[data-damage-op="roll"]').focus({preventScroll:true});
+  }else{
+    var divisor=Number(button.dataset.damageDivisor);
+    roll.divisor=roll.divisor===divisor?1:divisor;
+  }
+  showDamageRoll(group,roll,rows);
+}
 function statHTML(c,N,previewNpc,layout){
   var u=c.used||(c.used={}), mx=npcMaxHp(c,N);
   if(!u.a)u.a={}; if(!u.s)u.s={}; if(!u.l)u.l={};
@@ -234,16 +337,17 @@ function statHTML(c,N,previewNpc,layout){
   var ab='', showDistance=isGM() && (combatNpc || previewNpc);
   (N.abilities||[]).forEach(function(a,i){
     var distance=actionDistanceHTML(a,showDistance);
-    if(!a.tr&&!a.note&&!a.name&&!a.text&&!distance)return;
+    var damage=showDistance?combatDamageHTML(c,a,'abilities',i,previewNpc):'';
+    if(!a.tr&&!a.note&&!a.name&&!a.text&&!distance&&!damage)return;
     var n=+a.trn||1, used=u.a[i]||0, cells='', period=a.trp==='round'?'р/раунд':'р/день', lk=!!(u.lock&&u.lock[i]);
     if(a.tr)for(var k=0;k<n;k++)cells+='<span class="slot'+(k<used?' used':'')+'" data-su="a" data-i="'+i+'" data-k="'+k+'"></span>';
     var act=actionBadgeHTML(a.action);
     var uses=''; if(a.tr){uses=' <span class="note">'+n+' '+period+'</span> '+cells; if(a.trp==='round') uses+=' <button type="button" class="lockbtn'+(lk?' on':'')+'" data-lock="'+i+'"'+previewDisabled+' title="'+(lk?'Заблокировано от автосброса. Нажми, чтобы разблокировать':'Заблокировать от автосброса в начале раунда')+'">'+(lk?'🔒':'🔓')+'</button>'; }
-    ab+='<p style="margin:8px 0 0">'+act+'<b>'+esc(a.name||'Способность')+'</b>'+distance+uses+(a.note?'<br><span class="note">'+esc(a.note)+'</span>':'')+'</p>';
+    ab+='<p style="margin:8px 0 0">'+act+'<b>'+esc(a.name||'Способность')+'</b>'+distance+uses+(a.note?'<br><span class="note">'+esc(a.note)+'</span>':'')+'</p>'+damage;
   });
-  (N.attacks||[]).forEach(function(a){
+  (N.attacks||[]).forEach(function(a,i){
     var act=actionBadgeHTML(a.action);
-    ab+='<p style="margin:8px 0 0">'+act+'<b>'+esc(a.name||'Атака')+'</b>'+actionDistanceHTML(a,showDistance)+(a.hit?' <span class="note">'+esc(a.hit)+'</span>':'')+(a.note?'<br><span class="note">'+esc(a.note)+'</span>':'')+'</p>';
+    ab+='<p style="margin:8px 0 0">'+act+'<b>'+esc(a.name||'Атака')+'</b>'+actionDistanceHTML(a,showDistance)+(a.hit?' <span class="note">'+esc(a.hit)+'</span>':'')+(a.note?'<br><span class="note">'+esc(a.note)+'</span>':'')+'</p>'+(showDistance?combatDamageHTML(c,a,'attacks',i,previewNpc):'');
   });
   blocks.actions=ab?'<hr class="sep">'+ab:'';
   var la='';
@@ -251,7 +355,7 @@ function statHTML(c,N,previewNpc,layout){
     var totL=numOf(N.la)||0,usedL=(u.l||{})[0]||0,leftL=Math.max(0,totL-usedL),cellsL='';
     for(var q=0;q<totL;q++)cellsL+='<span class="slot'+(q<usedL?' used':'')+'" data-su="l" data-i="0" data-k="'+q+'"></span>';
     la='<hr class="sep"><div class="spellhead"><b>Легендарные действия</b><div class="dcbox"><span>Очки ЛД</span><b>'+leftL+'/'+totL+'</b></div></div>'+(totL?'<div style="margin-bottom:6px">'+cellsL+'</div>':'');
-    (N.lactions||[]).forEach(function(a,i){var cost=+a.cost||1,dis=leftL<cost;la+='<button type="button" class="la-act'+(dis?' dis':'')+'" data-la="'+i+'"'+previewDisabled+' title="'+(dis?'Не хватает очков':'Применить: −'+cost+' ОЛД')+'"><span class="cost">−'+cost+'</span><b>'+esc(a.name||'Действие')+'</b>'+actionDistanceHTML(a,showDistance)+(a.note?'<span class="note">'+esc(a.note)+'</span>':'')+'</button>';});
+    (N.lactions||[]).forEach(function(a,i){var cost=+a.cost||1,dis=leftL<cost;la+='<button type="button" class="la-act'+(dis?' dis':'')+'" data-la="'+i+'"'+previewDisabled+' title="'+(dis?'Не хватает очков':'Применить: −'+cost+' ОЛД')+'"><span class="cost">−'+cost+'</span><b>'+esc(a.name||'Действие')+'</b>'+actionDistanceHTML(a,showDistance)+(a.note?'<span class="note">'+esc(a.note)+'</span>':'')+'</button>'+(showDistance?combatDamageHTML(c,a,'lactions',i,previewNpc):'');});
   }
   blocks.legendary=la;
   var spell='', showSpellAction=isGM() && (combatNpc || previewNpc);
@@ -294,6 +398,7 @@ function npcTurnStatLayout(c,open){
   return c && c.id!==S.turn ? {collapsed:STAT_COLLAPSED,open:open} : undefined;
 }
 function renderStat(){
+  if(damageFightId!==S.fightId){damageFightId=S.fightId;damageRolls.clear();}
   var cur = '', rest = '', list=$('statAll');
   var opened=new Set(Array.from(list.querySelectorAll('.stat-details[open]'),function(details){
     return details.parentElement.dataset.id;
@@ -436,7 +541,10 @@ $('list').addEventListener('keydown', onTrkKey);
 $('stat').addEventListener('keydown', onTrkKey);
 function onSlot(e){
   if(!isGM()) return;
-  var box = e.target.closest('[data-id]'), c = box && find(box.dataset.id); if(!c || !canEditSharedCombat()) return;
+  var box = e.target.closest('[data-id]'), c = box && find(box.dataset.id); if(!c) return;
+  var damageButton=e.target.closest('[data-damage-op]');
+  if(damageButton){onDamageRoll(damageButton,c);return;}
+  if(!canEditSharedCombat()) return;
   readNpcLocalFields(c,S.fightId);
   var u = c.used || (c.used = {a:{},s:{}}), N = npcOf(c);
   var lb = e.target.closest('.lockbtn');

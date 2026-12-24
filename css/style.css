@@ -363,6 +363,31 @@ body.has-mini-fight .view.on{margin-left:220px;width:calc(100% - 220px)}
 .npc-distance-entry input{width:100%;padding-inline:6px;text-align:center}
 .npc-distance-list{position:absolute;inset:100% 0 auto;min-width:0;max-height:min(13rem,40vh)}
 .npc-distance-list li{padding:5px 4px;overflow-wrap:anywhere;cursor:pointer}
+.npc-damage-heading{display:flex;flex-wrap:wrap;align-items:end;gap:0 8px}
+.npc-damage-heading>.fld{min-width:0;max-width:100%}
+.npc-damage-heading>.fld input,.npc-damage-heading>.fld select{max-width:100%}
+.npc-damage-toggle{display:flex;align-items:center;gap:4px;min-height:38px;margin:0 0 10px;white-space:nowrap}
+.npc-damage-toggle input{margin:0;accent-color:var(--brass)}
+.npc-damage-fields{margin-bottom:8px}
+.npc-damage-row{display:grid;grid-template-columns:4.3rem 4.3rem 4.3rem minmax(0,1fr) auto;align-items:end;gap:4px 6px;max-width:32rem;margin-bottom:6px}
+.npc-damage-row label{min-width:0;font-size:12px}
+.npc-damage-row :is(input,select){display:block;width:100%;min-width:0;padding-inline:5px}
+.npc-damage-row button{height:34px}
+@container (max-width:420px){
+  .npc-damage-row{grid-template-columns:repeat(3,minmax(0,1fr)) auto}
+  .npc-damage-row label:nth-child(4){grid-row:2;grid-column:1 / 4}
+  .npc-damage-row button{grid-column:4;grid-row:2}
+}
+.combat-damage{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;margin:4px 0 7px}
+.damage-formula,.damage-result{min-width:0;overflow-wrap:anywhere}
+.damage-buttons{display:inline-flex;gap:3px}
+.damage-buttons button{min-width:28px;padding:3px 5px;line-height:1.2}
+.damage-buttons button[aria-pressed="true"]{border-color:var(--brass);color:var(--brass)}
+.damage-buttons button:disabled{opacity:.4;cursor:default}
+.damage-result{display:contents}
+.damage-total{color:var(--brass);font-size:14px}
+.damage-calculation{flex-basis:100%;font-size:11px;color:var(--muted);line-height:1.35;overflow-wrap:anywhere;min-width:0}
+.damage-calculation span{display:block}
 .settings-list{max-width:520px}
 .settings-list-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:0 0 8px}
 .npc-defense-input{position:relative;display:inline-block;max-width:100%}
