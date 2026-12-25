@@ -436,9 +436,23 @@ function bindSheet(R){
     if(e.target.dataset.p && (e.target.type==='checkbox' || e.target.tagName==='SELECT')) onField(e.target);
   });
   R.addEventListener('keydown', function(e){
-    if(e.key!=='Enter' || e.defaultPrevented || !e.target.dataset?.add) return;
+    if(e.key!=='Enter' || e.defaultPrevented || e.isComposing) return;
+    var input = e.target;
+    if(input.dataset?.add){
+      e.preventDefault();
+      addSheetTag(R,input);
+      return;
+    }
+    if(HK!=='npc' || !editingHere(activeSheetDraft) || activeSheetDraft.pending || !input.dataset?.p?.startsWith('stats.')) return;
     e.preventDefault();
-    addSheetTag(R,e.target);
+    if(input.value!=='' && (!input.value.trim() || !Number.isFinite(+input.value))) return;
+
+    var key = input.dataset.p.slice('stats.'.length);
+    var path = 'modOverrides.'+key;
+    setP(path,'');
+    onField(input);
+    var modifier = statModOf(ed,key);
+    R.querySelector('[data-p="'+path+'"]').value = modifier ?? '';
   });
   R.addEventListener('click', function(e){
     var b = e.target.closest('button'); if(!b) return;
