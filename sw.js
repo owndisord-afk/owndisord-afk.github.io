@@ -1,15 +1,15 @@
 const CACHE_PREFIX = 'dnd-campaign-static:' + self.registration.scope + ':';
-const CACHE_NAME = CACHE_PREFIX + 'v56';
+const CACHE_NAME = CACHE_PREFIX + 'v57';
 const appUrl = path => new URL(path, self.registration.scope).href;
 const home = appUrl('./');
 const index = appUrl('index.html');
 const appFiles = [
   'index.html', 'map.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
-  'css/style.css?v=49', 'css/map.css?v=25',
+  'css/style.css?v=57', 'css/map.css?v=25',
   'vendor/firebase/10.12.2/firebase-app-compat.js',
   'vendor/firebase/10.12.2/firebase-auth-compat.js',
   'vendor/firebase/10.12.2/firebase-firestore-compat.js',
-  'js/articles.js?v=25', 'js/battle.js?v=46', 'js/calendar.js?v=25', 'js/combat-sync.js?v=36',
+  'js/articles.js?v=25', 'js/battle.js?v=57', 'js/calendar.js?v=25', 'js/combat-sync.js?v=36',
   'js/data.js?v=44', 'js/encounters.js?v=46', 'js/login.js', 'js/lore.js', 'js/map-view.js?v=25', 'js/map-data.js?v=25', 'js/map.js?v=25', 'js/mindmap.js?v=25',
   'js/music.js?v=25', 'js/navigation.js?v=29', 'js/player-queue.js?v=36', 'js/pwa.js', 'js/settings.js?v=45',
   'js/sheets.js?v=56', 'js/search.js?v=33', 'js/startup.js?v=26', 'js/statistics.js?v=11', 'js/tokens.js'

@@ -170,6 +170,11 @@ function npcMaxHp(c,N){
 function rechargeValues(action){
   return action.rc && Array.isArray(action.rcv)?action.rcv.join(', '):'';
 }
+function combatActionHeading(title,recharge){
+  if(!recharge) return title;
+  return '<span class="combat-action-heading"><span>'+title+'</span>'+
+    '<span class="combat-recharge">Перезарядка <b>'+esc(recharge)+'</b></span></span>';
+}
 function extraHTML(c){
   if(!isGM()) return '';
   var N=npcOf(c); if(!N && !c.encounter) return '';
@@ -379,21 +384,25 @@ function statHTML(c,N,previewNpc,layout){
   var ab='', showNpcAction=isGM() && (combatNpc || previewNpc);
   (N.abilities||[]).forEach(function(a,i){
     var distance=actionDistanceHTML(a,showNpcAction);
+    var recharge=combatNpc?rechargeValues(a):'';
     var damage=combatActionDamage(c,a,'abilities',i,previewNpc,showNpcAction);
-    if(!a.tr&&!a.note&&!a.name&&!a.text&&!distance&&!damage.formula)return;
+    if(!a.tr&&!a.note&&!a.name&&!a.text&&!distance&&!damage.formula&&!recharge)return;
     var n=+a.trn||1, used=u.a[i]||0, cells='', period=a.trp==='round'?'р/раунд':'р/день', lk=!!(u.lock&&u.lock[i]);
     if(a.tr)for(var k=0;k<n;k++)cells+='<span class="slot'+(k<used?' used':'')+'" data-su="a" data-i="'+i+'" data-k="'+k+'"></span>';
     var act=actionBadgeHTML(a.action);
     var uses=''; if(a.tr){uses=' <span class="note">'+n+' '+period+'</span> '+cells; if(a.trp==='round') uses+=' <button type="button" class="lockbtn'+(lk?' on':'')+'" data-lock="'+i+'"'+previewDisabled+' title="'+(lk?'Заблокировано от автосброса. Нажми, чтобы разблокировать':'Заблокировать от автосброса в начале раунда')+'">'+(lk?'🔒':'🔓')+'</button>'; }
-    ab+='<p style="margin:8px 0 0">'+act+'<b>'+esc(a.name||'Способность')+'</b>'+distance+uses+damage.formula+
-      (a.note?(damage.formula?'':'<br>')+'<span class="note">'+esc(a.note)+'</span>':'')+'</p>'+damage.controls;
+    var title=act+'<b>'+esc(a.name||'Способность')+'</b>'+distance+uses;
+    ab+='<p style="margin:8px 0 0">'+combatActionHeading(title,recharge)+damage.formula+
+      (a.note?(damage.formula||recharge?'':'<br>')+'<span class="note">'+esc(a.note)+'</span>':'')+'</p>'+damage.controls;
   });
   (N.attacks||[]).forEach(function(a,i){
     var act=actionBadgeHTML(a.action);
+    var recharge=combatNpc?rechargeValues(a):'';
     var damage=combatActionDamage(c,a,'attacks',i,previewNpc,showNpcAction);
-    ab+='<p style="margin:8px 0 0">'+act+'<b>'+esc(a.name||'Атака')+'</b>'+actionDistanceHTML(a,showNpcAction)+
-      (a.hit?' <span class="note">'+esc(a.hit)+'</span>':'')+damage.formula+
-      (a.note?(damage.formula?'':'<br>')+'<span class="note">'+esc(a.note)+'</span>':'')+'</p>'+damage.controls;
+    var title=act+'<b>'+esc(a.name||'Атака')+'</b>'+actionDistanceHTML(a,showNpcAction)+
+      (a.hit?' <span class="note">'+esc(a.hit)+'</span>':'');
+    ab+='<p style="margin:8px 0 0">'+combatActionHeading(title,recharge)+damage.formula+
+      (a.note?(damage.formula||recharge?'':'<br>')+'<span class="note">'+esc(a.note)+'</span>':'')+'</p>'+damage.controls;
   });
   blocks.actions=ab?'<hr class="sep">'+ab:'';
   var la='';
