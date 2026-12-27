@@ -8,18 +8,16 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>ДНД — Кампания</title>
-<link rel="stylesheet" href="./css/style.css?v=57">
+<link rel="stylesheet" href="./css/style.css?v=58">
 </head>
 <body class="guest">
 <nav class="top" aria-label="Главная навигация">
   <div class="nav-brand">ДНД · Кампания</div>
   <button class="nav-toggle" id="navToggle" type="button" aria-label="Открыть меню" aria-expanded="false"><span></span><span></span><span></span></button>
-  <div id="musicNavSlot" class="gm-only" hidden></div>
   <div class="nav-menu" id="navMenu">
     <a href="#lore" data-n="lore">Лор</a><a href="#tracker" data-n="tracker">Бой</a>
     <a href="#npc" data-n="npc" class="gm-only">NPC</a><a href="#pcs" data-n="pcs">Игровые персонажи</a><a href="#cities" data-n="cities">Карты</a>
     <a href="#articles" data-n="articles">Статьи</a><a href="#calendar" data-n="calendar">Календарь</a><a href="#mindmap" data-n="mindmap">MindMap</a>
-    <a href="#music" data-n="music" class="gm-only">Музыка</a>
     <a href="#encounters" data-n="encounters" class="gm-only">Шаблоны боёв</a>
     <a href="#tokens" data-n="tokens">Токены</a><a href="#statistics" data-n="statistics">Статистика</a><a href="#settings" data-n="settings" class="gm-only">Настройки</a>
   </div><button class="gm-only" id="campaignSearchOpen" type="button" aria-haspopup="dialog" hidden>Поиск</button><span class="authbox" id="authBox"></span>
@@ -98,27 +96,6 @@
   <div class="article-head"><div><h1>Статьи кампании</h1><div class="note">Истории, заметки, описания мест и важные записи мира</div></div><div class="bar"><button id="articleNew" class="primary gm-only">＋ Новая статья</button><button id="articleSave" class="primary gm-only" hidden>Сохранить</button><button id="articleCancel" class="gm-only" hidden>Отмена</button><button id="articleEdit" class="gm-only" hidden>Редактировать</button><button id="articleDelete" class="gm-only" type="button" hidden>Удалить</button></div></div>
   <div class="article-layout"><aside class="article-list"><h2>Библиотека</h2><div id="articleList"><p class="note">Загрузка…</p></div></aside><article class="article-paper" id="articlePaper"><div id="articleTitle" class="doc"><h2>Выберите статью</h2><p class="note">Статьи будут отображаться здесь.</p></div><div id="articleEditorArea" hidden><input id="articleTitleInput" class="article-title-input" placeholder="Название статьи"><div class="article-toolbar" id="articleToolbar"><button data-cmd="bold"><b>Ж</b></button><button data-cmd="italic"><i>К</i></button><button data-cmd="underline"><u>Ч</u></button><button data-cmd="formatBlock" data-val="h2">Заголовок</button><button data-cmd="formatBlock" data-val="h3">Подзаголовок</button><button data-cmd="insertUnorderedList">• Список</button><button data-cmd="insertOrderedList">1. Список</button><button data-cmd="formatBlock" data-val="blockquote">Цитата</button><button id="articleImage">＋ Изображение</button><button id="articleLink">Ссылка</button></div><div id="articleEditor" class="article-editor" contenteditable="true"></div><input id="articleImageFile" type="file" accept="image/*" hidden></div><div class="article-meta" id="articleMeta"></div></article></div>
 </div></div>
-<div class="view gm-only" id="v-music">
-  <div class="music-library">
-    <div class="music-header">
-      <h1>Музыка</h1>
-      <button id="musicEdit" type="button" aria-pressed="false" aria-controls="musicAdd" disabled>Редактировать</button>
-    </div>
-    <form id="musicAdd" class="music-form" hidden>
-      <div class="music-form-fields">
-        <label>Название плейлиста <input name="title" maxlength="120" required></label>
-        <label>HTML-код iframe Яндекс Музыки <textarea name="embed" rows="2" maxlength="8192" required></textarea></label>
-      </div>
-      <div class="music-form-actions">
-        <button type="submit" class="primary">Добавить плейлист</button>
-      </div>
-    </form>
-    <p id="musicStatus" class="note" role="status"></p>
-    <p id="musicActive" class="note" role="status" hidden></p>
-    <p id="musicEmpty" class="note" hidden>В библиотеке пока нет плейлистов.</p>
-    <div id="musicCards"></div>
-  </div>
-</div>
 <div class="view" id="v-settings"><div class="npcwrap" id="settingsRoot"></div></div>
 <div class="view" id="v-mindmap">
   <div class="mind-wrap" id="mindRoot">
@@ -332,8 +309,7 @@
 <script src="./js/map-view.js?v=25"></script>
 <script src="./js/mindmap.js?v=25"></script>
 <script src="./js/calendar.js?v=25"></script>
-<script src="./js/music.js?v=25"></script>
-<script src="./js/navigation.js?v=29"></script>
+<script src="./js/navigation.js?v=58"></script>
 <script src="./vendor/firebase/10.12.2/firebase-app-compat.js"></script>
 <script src="./vendor/firebase/10.12.2/firebase-auth-compat.js"></script>
 <script src="./vendor/firebase/10.12.2/firebase-firestore-compat.js"></script>
@@ -345,7 +321,7 @@
 <script src="./js/player-queue.js?v=36"></script>
 <script src="./js/sheets.js?v=56"></script>
 <script src="./js/map-data.js?v=25"></script>
-<script src="./js/search.js?v=33"></script>
+<script src="./js/search.js?v=58"></script>
 <script src="./js/encounters.js?v=46"></script>
 <script src="./js/startup.js?v=26"></script>
 <script src="./js/pwa.js"></script>

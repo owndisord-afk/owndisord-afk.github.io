@@ -143,8 +143,6 @@ const campaignSearch = (() => {
           return date ? [entry(calFormatImperial(date), 'Календарь', href('calendar', day), note)] : [];
         });
       }],
-      ['Музыка', async () => musicLibrary.playlists(await fdb.collection('music').get())
-        .map(([id, playlist]) => entry(playlist.title, 'Музыка', href('music', id)))],
       ['Статистика', async () => (await collection('combatHistory')).filter(doc => !doc.deleted && Number.isFinite(doc.startedAt))
         .map(doc => entry(historyTitle(doc), 'Журнал боёв', href('statistics', doc.id),
           historyTimeFormat.format(new Date(doc.startedAt)) + ' · ' + (doc.endedAt ? 'Завершён' : 'Не завершён')))]
