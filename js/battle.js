@@ -175,7 +175,7 @@ function combatActionHeading(title,recharge){
   return '<span class="combat-action-heading"><span>'+title+'</span>'+
     '<span class="combat-recharge">Перезарядка <b>'+esc(recharge)+'</b></span></span>';
 }
-function extraHTML(c){
+function extraHTML(c,workspace){
   if(!isGM()) return '';
   var N=npcOf(c); if(!N && !c.encounter) return '';
   var mx=npcMaxHp(c,N);
@@ -185,6 +185,13 @@ function extraHTML(c){
       return recharge?'<span class="tag has-note"><span class="tt">'+esc(action.name||label)+'</span><span class="tn">перезарядка '+esc(recharge)+'</span></span>':'';
     });
   }).join('');
+  if(workspace){
+    return '<div class="extra workspace-initiative-hp"><span><small>Макс. ХП</small><b>'+(mx==null?'—':mx)+'</b></span>'+
+      '<label><small>Тек. ХП</small><input type="number" data-hpid="'+c.id+'" data-act="hp" aria-label="Текущие ХП" value="'+(c.hp==null?'':c.hp)+'"></label>'+
+      '<label><small>Урон</small><input type="number" data-act="dmg" aria-label="Урон" placeholder="0"></label>'+
+      '<label><small>Лечение</small><input type="number" data-act="heal" aria-label="Лечение" placeholder="0"></label>'+
+      (cd?'<div class="npc-recharges">'+cd+'</div>':'')+'</div>';
+  }
   return '<div class="extra">КД <b>'+esc(N?.ac||'—')+'</b><span>ХП <input type="number" data-hpid="'+c.id+'" data-act="hp" value="'+(c.hp==null?'':c.hp)+'"> / <b>'+(mx==null?'—':mx)+'</b></span><span class="npc-hp-adjustments"><span>Урон <input type="number" data-act="dmg" aria-label="Урон" placeholder="0"></span><span>Лечение <input type="number" data-act="heal" aria-label="Лечение" placeholder="0"></span></span>'+(cd?'<div class="npc-recharges">'+cd+'</div>':'')+'</div>';
 }
 function hpPct(cur,mx){ if(!mx || cur===''||cur==null||isNaN(cur)) return 0; return Math.max(0,Math.min(100,Math.round(cur/mx*100))); }
@@ -339,8 +346,78 @@ function onDamageRoll(button,creature){
     })?.focus({preventScroll:true});
   }
 }
+/* The legacy field cr is preserved. Explicit, positive integer PB wins;
+   otherwise use the 5e CR->PB table for shared NPC statblock display only. */
+function explicitCombatProficiency(value){
+  if(typeof value!=='number' && typeof value!=='string')return null;
+  if(typeof value==='string' && !/^\+?\d+$/.test(value.trim()))return null;
+  var n=Number(value);return Number.isSafeInteger(n)&&n>=1?n:null;
+}
+function combatMetricProficiency(N){
+  for(var field of ['proficiencyBonus','pb','bm']){
+    var n=explicitCombatProficiency(N[field]);if(n!==null)return n;
+  }
+  var raw=String(N.cr??'').trim();
+  if(['1/8','1/4','1/2','⅛','¼','½','0.125','0.25','0.5'].includes(raw))return 2;
+  if(!/^\d+$/.test(raw))return null;
+  var cr=Number(raw);return cr>=0&&cr<=30?Math.max(2,Math.ceil(cr/4)+1):null;
+}
+var combatMetricIcons={
+  shield:'<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M2 12 24 5 46 12 43 25C41 34 33 40 24 46C15 40 7 34 5 25Z"/></svg>',
+  circle:'<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20"/></svg>',
+  eye:'<svg viewBox="0 0 56 40" aria-hidden="true"><path d="M2 20C11 5 21 2 28 2s17 3 26 18C45 35 35 38 28 38S11 35 2 20Z"/></svg>',
+  heart:'<svg viewBox="0 0 30 30" aria-hidden="true"><path d="M15 27 3 15C-4 4 9-1 15 7 21-1 34 4 27 15Z"/></svg>'
+};
+function combatMetric(label,icon,value){
+  return '<div class="combat-metric"'+(icon==='eye'?' title="Пассивная внимательность"':'')+'><span class="combat-metric-label">'+label+'</span><span class="combat-metric-icon '+icon+'">'+combatMetricIcons[icon]+'<b>'+value+'</b></span></div>';
+}
+/* Speeds are part of the shared indicator strip; keep their original keys. */
+/* Local, recolored SVGs: foot-print and fish by Pictogrammers (MDI, Apache 2.0);
+ * fluffy-wing and gecko by Lorc (Game-icons.net, CC BY 3.0).
+ * Source links, attribution, licenses and modifications: docs/THIRD_PARTY_ICONS.md. */
+var combatSpeedIcons = [
+  [
+    "walk",
+    "Передвижение",
+    "<svg viewBox=\"1.19 5.24 21.61 13.56\" aria-hidden=\"true\"><g><g transform=\"rotate(90 12 12)\"><path d=\"M16 2A2 2 0 1 1 14 4A2 2 0 0 1 16 2M12.04 3A1.5 1.5 0 1 1 10.54 4.5A1.5 1.5 0 0 1 12.04 3M9.09 4.5A1 1 0 1 1 8.09 5.5A1 1 0 0 1 9.09 4.5M7.04 6A1 1 0 1 1 6.04 7A1 1 0 0 1 7.04 6M14.53 12A2.5 2.5 0 0 0 17 9.24A2.6 2.6 0 0 0 14.39 7H11.91A6 6 0 0 0 6.12 11.4A2 2 0 0 0 6.23 12.8A6.8 6.8 0 0 1 6.91 15.76A6.89 6.89 0 0 1 6.22 18.55A1.92 1.92 0 0 0 6.3 20.31A3.62 3.62 0 0 0 10.19 21.91A3.5 3.5 0 0 0 12.36 16.63A2.82 2.82 0 0 1 11.91 15S11.68 12 14.53 12Z\" /></g></g></svg>",
+    "Pictogrammers / MDI, Apache 2.0"
+  ],
+  [
+    "fly",
+    "Полёт",
+    "<svg viewBox=\"1.10 2.05 507.52 509.00\" aria-hidden=\"true\"><g><path d=\"M160.53 20.906c-22.075.207-39.973 9.138-54.218 23.782C89.507 61.962 78.3 87.6 74.876 115.624c-6.847 56.05 16.55 119.953 82.094 146.625l-7.032 17.313c-64.128-26.096-93.275-84.757-94.782-141-17.36 10.866-27.608 27.05-32.343 46.437-5.728 23.448-2.727 51.54 7.906 77.844 21.264 52.61 71.37 96.856 138.436 87.594l2.563 18.53c-48.795 6.74-90.183-11.576-119.907-41.03-8.152 16.216-7.504 32.264-.657 48.312 8.472 19.854 27.498 39.252 52.875 53.594 47.085 26.61 114.8 35.554 173.19 5.094-5.43-20.99-2.652-45.074 11.342-69.313 22.71-39.332 60.78-49.83 88.375-38.688 13.798 5.572 25.08 16.555 29.875 31.157 4.796 14.6 2.836 32.303-7.375 50.312-11.8 20.81-34.144 27.877-51.25 22.22-8.552-2.83-16.22-9.437-18.875-18.876-2.653-9.44-.142-20.366 7.063-31.313l15.594 10.282c-5.238 7.955-5.5 13.08-4.69 15.967.813 2.888 2.84 4.895 6.75 6.188 7.822 2.587 21.483-.152 29.158-13.688 8.188-14.44 8.82-26.183 5.843-35.25-2.976-9.066-9.846-15.954-19.092-19.687-18.493-7.467-46.14-2.273-65.188 30.72-14.024 24.29-14.373 45.376-6.72 63.436l2.814 4.375c-.197.13-.397.25-.594.376.256.497.513 1.008.78 1.5 1.945 3.565 4.218 7.007 6.814 10.28.1.13.21.25.312.377.395.49.81.984 1.22 1.468 11.508 13.657 28.358 24.378 47.312 30.283 24.26 7.557 51.596 7.146 74.843-3.75 23.248-10.897 42.935-31.972 52.69-68.375 3.323-12.406 5.08-23.776 5.5-34.313.01-.418.023-.832.03-1.25.087-5.1-.088-10.246-.563-15.406-.037-.407-.084-.814-.125-1.22-.032-.27-.06-.544-.093-.813-3.295-25.79-15.823-46.16-34.345-64.437-29.635-29.24-75.698-51.638-122.75-74.125-47.052-22.487-95.112-45.1-128.875-77.656-31.683-30.553-49.926-71.185-40.313-124.814-.72-.01-1.444-.006-2.156 0z\"/></g></svg>",
+    "Lorc / Game-icons.net, CC BY 3.0"
+  ],
+  [
+    "swim",
+    "Плавание",
+    "<svg viewBox=\"1.20 4.20 21.60 16.60\" aria-hidden=\"true\"><g><path d=\"M12,20L12.76,17C9.5,16.79 6.59,15.4 5.75,13.58C5.66,14.06 5.53,14.5 5.33,14.83C4.67,16 3.33,16 2,16C3.1,16 3.5,14.43 3.5,12.5C3.5,10.57 3.1,9 2,9C3.33,9 4.67,9 5.33,10.17C5.53,10.5 5.66,10.94 5.75,11.42C6.4,10 8.32,8.85 10.66,8.32L9,5C11,5 13,5 14.33,5.67C15.46,6.23 16.11,7.27 16.69,8.38C19.61,9.08 22,10.66 22,12.5C22,14.38 19.5,16 16.5,16.66C15.67,17.76 14.86,18.78 14.17,19.33C13.33,20 12.67,20 12,20M17,11A1,1 0 0,0 16,12A1,1 0 0,0 17,13A1,1 0 0,0 18,12A1,1 0 0,0 17,11Z\" /></g></svg>",
+    "Pictogrammers / MDI, Apache 2.0"
+  ],
+  [
+    "climb",
+    "Лазание",
+    "<svg viewBox=\"-40 90 614 455\" aria-hidden=\"true\"><g><g transform=\"rotate(45 256 256)\"><path d=\"M439.313 23.094c-14.073-.124-34.5 9.153-60.25 28.875-.54-.5-1.12-.986-1.72-1.44-9.96-7.527-24.127-5.554-31.656 4.407-7.408 9.803-5.613 23.7 3.938 31.313-4.674 14.337-1.07 28.65 7.094 40.125-.335 6.702-2.71 12.345-9.97 18-9.175 7.148-18.937 16.258-28.688 26.97-22.286-11.36-39.37-29.202-54-49.595l2.094-.875c36.75-15.54 22.554-40.264-11.03-26.063-6.733-15.916-14.667-22.693-20.75-22.843-8.893-.22-13.83 13.717-5.314 33.874-41.17 17.408-28.02 42.575 11.032 26.062l1.812-.78c14.265 27.902 33.188 47.988 57.5 62.81-17.14 22.89-32.872 50.29-43.47 80.095-14.762-11.55-29.08-16.705-43.467-16.624-19.66.11-39.445 9.975-60.564 26.47l-.594-.938c-22.67-35.828-47.807-22.65-23.906 15.125-31.142 19.703-20.793 46.652 15.156 23.906 19.496 30.818 45.243 18.597 23.907-15.126l-1.97-3.125c36.48-16.268 63.367-10.887 79.313 20.75-1.173 9.542-1.683 19.22-1.47 28.936-31.58 54.99-83.526 108.47-139.905 74.72C56.43 400.583 31.08 290.24 86.03 264.812c-88.86 14-72.12 158.155-11.343 202.093 68.89 49.802 177.1 9.79 226.47-67.5 9.23-9.248 18.042-19.363 26.343-30.125 28.19 9.79 47.533 34.53 54.78 66.564l-1.842-.125c-39.833-2.513-38.174 25.95-1.782 28.25-2.676 42.446 25.93 38.56 28.25 1.78 44.61 2.818 44.1-25.58 1.78-28.25l-3.436-.22c2.32-47.622-21.094-79.984-52.594-105.592 10.95-19.048 20.074-39.302 26.75-60.032 14.804 17.315 36.6 20.202 65.844 11.125 15.61 38.424 42.24 30.015 25.97-11.25 34.28-13.522 29.2-41.947-10.376-26.342-13.374-33.928-40.953-26.72-26.313 10.406l1.97 4.97c-27.402 6.667-38.812-5.483-47.938-26.127 3.577-21.29 4.258-42.663 1.375-63.375-1.377-9.886 5.03-15.268 11.875-20.437 8.062-.07 16.09-2.327 23.313-7.344 9.9 6.767 23.476 4.636 30.78-5.03 7.53-9.96 5.556-24.128-4.405-31.656-.673-.51-1.385-.984-2.094-1.406C469.22 52.58 464.05 23.31 439.312 23.094z\"/></g></g></svg>",
+    "Lorc / Game-icons.net, CC BY 3.0"
+  ]
+];
+function combatSpeedHTML(N){
+  var entries=combatSpeedIcons.flatMap(function([key,label,icon,credit]){
+    var v=N.speed?.[key];if(typeof v!=='number'||!Number.isFinite(v)||v<0)return [];
+    return ['<span class="combat-speed-icon" data-speed-kind="'+key+'" title="'+label+': '+esc(v)+' фт. · '+esc(credit)+'" aria-label="'+label+': '+esc(v)+' фт.">'+icon+'<b>'+esc(v)+'</b></span>'];
+  });
+  return entries.length?'<div class="combat-metric combat-speed-metric"><span class="combat-metric-label">Скорость · фт.</span><div class="combat-speed-icons" aria-label="Скорость в футах">'+entries.join('')+'</div></div>':'';
+}
+function combatMetricsHTML(N,maxHp,hpInput,hpBar){
+  var bonus=combatMetricProficiency(N);
+  return '<div class="combat-metrics">'+combatMetric('КД','shield',dashS(N.ac))+combatMetric('БМ','circle',bonus===null?'—':String(bonus))+
+    combatMetric('П. вним.','eye',dashS(passiveOf(N)))+combatSpeedHTML(N)+
+    '<div class="combat-metric combat-hp-metric"><span class="combat-metric-label">ХП</span><span class="combat-hp-ratio">'+combatMetricIcons.heart+
+    '<b>'+maxHp+'</b><span>/</span>'+hpInput+'</span></div></div>'+hpBar;
+}
+
 function statHTML(c,N,previewNpc,layout){
-  var u=c.used||(c.used={}), mx=npcMaxHp(c,N);
+  var u=c.used||(c.used={}), mx=npcMaxHp(c,N), workspace=!!layout?.workspace;
   if(!u.a)u.a={}; if(!u.s)u.s={}; if(!u.l)u.l={};
   var avatar=N.tokenImage||N.image||'', blocks={}, combatNpc=!c.pc && (!!c.npcId || previewNpc);
   var previewDisabled=previewNpc?' disabled':'';
@@ -358,7 +435,7 @@ function statHTML(c,N,previewNpc,layout){
   var mini='<div class="ministats'+(combatNpc?' combat-ministats':'')+'"><div><span>КД</span><b>'+esc(N.ac||'—')+'</b></div><div><span>БМ</span><b>'+dashS(N.cr)+'</b></div><div><span>П. вним.</span><b>'+dashS(passiveOf(N))+'</b></div>';
   var spellStats=!N.mage&&spellInfo(N)?'<div><span>СЛ закл.</span><b>'+dashS(N.dc)+'</b></div><div><span>Атака закл.</span><b>'+dashS(N.spellAtk)+'</b></div>':'';
   if(combatNpc){
-    mini+='<div><span>Макс ХП</span><b>'+maxHp+'</b></div><div><span>Текущие ХП</span>'+hpInput+'</div></div>'+hpBar;
+    mini=combatMetricsHTML(N,maxHp,hpInput,hpBar);
     blocks.ministats=mini+(spellStats?'<div class="ministats">'+spellStats+'</div>':'');
   }else{
     blocks.ministats=mini+spellStats+'</div>';
@@ -376,7 +453,7 @@ function statHTML(c,N,previewNpc,layout){
         '</tr></tbody></table>';
     }
   }
-  var speeds = c.pc ? [] : npcSpeedLabels(N);
+  var speeds = c.pc || combatNpc ? [] : npcSpeedLabels(N);
   blocks.speed = speeds.length ? '<p class="stat-speed"><b>Скорость:</b> '+speeds.join(', ')+'</p>' : '';
   var sk=skillsLine(N), sv=(N.saves||[]).map(function(k){var st=STATS.filter(function(x){return x[0]===k;})[0];return (st?st[1]:k.toUpperCase())+' '+fm(saveBonus(N,k));});
   blocks.saves=sv.length?'<p style="margin:8px 0 0"><b>Спасброски:</b> '+sv.join(', ')+'</p>':'';
@@ -438,7 +515,7 @@ function statHTML(c,N,previewNpc,layout){
   if(combatNpc){
     var reaction='<label class="combat-reaction" title="Реакция потрачена">'+actionBadgeHTML('r',true)+'<input type="checkbox" data-act="reaction" aria-label="Реакция потрачена"'+(u.reaction?.spent?' checked':'')+previewDisabled+'></label>';
     if(order.find(function(key){return blocks[key] && !collapsed.includes(key);})==='header'){
-      blocks.header='<div class="combat-stat-heading"><div>'+blocks.header+'</div>'+reaction+'</div>';
+      blocks.header='<div class="combat-stat-heading"><div>'+blocks.header+'</div>'+(workspace?gmWorkspaceTagsHTML(c):'')+reaction+'</div>';
     }else{
       h+='<div class="combat-stat-heading">'+reaction+'</div>';
     }
@@ -480,6 +557,7 @@ function renderStat(){
   });
   $('stat').innerHTML = cur || '<div class="placeholder">Здесь появится статблок непися, когда подойдёт его ход</div>';
   list.innerHTML = rest || '<p class="note">Статблоки неписей, добавленных в бой из базы, будут здесь.</p>';
+  if(typeof renderGmWorkspace==='function') renderGmWorkspace();
   if(isGM() && typeof refreshSheetStatPreview==='function' && HK==='npc') refreshSheetStatPreview();
 }
 (function(){
@@ -505,7 +583,7 @@ function render(){
       '<span class="name">'+esc(c.name)+'<small>'+(c.pc?'игрок':'НПС')+'</small> '+
         '<button class="del" data-act="del" title="'+(c.pc?'Убрать из боя (нет на игре)':'Удалить')+'" aria-label="Убрать">×</button></span>'+
       '<div class="init-wrap"><input class="init" type="number" data-act="init" value="'+esc(String(c.init))+'" placeholder="Бросок" aria-label="'+(c.initGroup?'Общий бросок инициативы группы':'Бросок инициативы')+'"><small class="init-total">'+(initiativeTotal(c)==null?'':(fm(dexModOf(c)==null?0:dexModOf(c))+' = '+initiativeTotal(c)))+'</small></div>'+
-      '<div class="tags">'+c.tags.map(function(t,i){ return tagHTML(t,i); }).join('')+'</div>'+extraHTML(c)+
+      '<div class="tags">'+c.tags.map(function(t,i){ return tagHTML(t,i); }).join('')+'</div>'+extraHTML(c,typeof isGmWorkspaceMode==='function' && isGmWorkspaceMode())+
     '</li>';
   }).join('');
   $('list').innerHTML = html || '<li class="empty">Список пуст</li>';
@@ -869,6 +947,7 @@ $('apply').onclick = function(){
     saveNpcLocalField(c,'tags');
     renderCombatChange(newNpcHistoryEvent('conditionApplied',c,t));
   }
+  if(typeof closeGmWorkspaceConditions==='function') closeGmWorkspaceConditions(true);
 };
 function escA(t){ return esc(t).replace(/"/g,'&quot;'); }
 function setupAC(inp, ul, items, onEnter, onRemove, options){

@@ -31,7 +31,7 @@ function route(){
   var parts = h.split('/').map(function(part){
     try { return decodeURIComponent(part); } catch (_) { return part; }
   });
-  if(h==='tracker') v = 'tracker'; else if(h==='lore') v = 'lore'; else if(/^wiki-(ket|imp)$/.test(h)) v = 'wiki';
+  if(h==='tracker' || h==='tracker/workspace') v = 'tracker'; else if(h==='lore') v = 'lore'; else if(/^wiki-(ket|imp)$/.test(h)) v = 'wiki';
   else if(h.indexOf('npc')===0) v = 'npc'; else if(h.indexOf('pcs')===0) v = 'pcs'; else if(['cities','articles','mindmap','calendar','encounters'].includes(parts[0])) v = parts[0]; else if(h==='settings' || h.indexOf('settings/')===0) v = 'settings'; else if(h==='tokens') v = 'tokens'; else v = 'tracker';
   if(h==='statistics' || /^statistics\/[a-zA-Z0-9_-]+$/.test(h)) v='statistics';
   if(v==='mindmap' && mobileNavigation.matches) v='lore';
@@ -61,7 +61,9 @@ function route(){
   if(v==='settings') renderSettings();
   if(v==='queue' && typeof renderQueue==='function') renderQueue();
   if(v==='login' && typeof renderLogin==='function') renderLogin(msg);
+  // Remove the separate mini-fight sidebar before measuring the workspace width.
   if(typeof renderFightMini==='function') renderFightMini();
+  if(typeof setGmWorkspaceMode==='function') setGmWorkspaceMode(v==='tracker' && h==='tracker/workspace' && isGM());
 }
 var navToggle=$('navToggle'),navMenu=$('navMenu');
 // User-local menu ordering via drag and drop.

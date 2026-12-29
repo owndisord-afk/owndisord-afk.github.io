@@ -8,7 +8,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>ДНД — Кампания</title>
-<link rel="stylesheet" href="./css/style.css?v=58">
+<link rel="stylesheet" href="./css/style.css?v=59">
 </head>
 <body class="guest">
 <nav class="top" aria-label="Главная навигация">
@@ -209,7 +209,9 @@
 <div class="view" id="v-tracker">
 <header class="encounter-combat-header">
   <div class="encounter-combat-title">
-    <h1>Бой</h1><span class="round">Раунд <b id="round">1</b></span>
+    <h1 id="combatHeading">Бой</h1><span class="round">Раунд <b id="round">1</b></span>
+    <button id="gmWorkspaceOpen" type="button" class="small gm-only">Рабочий экран ГМа</button>
+    <button id="gmWorkspaceBack" type="button" class="small gm-only" hidden>← Бой</button>
   </div>
   <ul id="spellColorLegend" class="spell-color-legend gm-only" aria-label="Типы заклинаний"></ul>
   <div class="encounter-combat-tools">
@@ -229,7 +231,7 @@
 <main>
 <div class="lcol">
   <section>
-    <div class="bar" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">Трекер Инициативы</h2></div>
+    <div class="bar combat-initiative-heading" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">Трекер Инициативы</h2><button id="gmWorkspaceConditionsToggle" type="button" class="small gm-only" aria-controls="gmWorkspaceConditionsDialog" aria-haspopup="dialog" aria-expanded="false" hidden>+ Состояние</button></div>
     <ul id="list"></ul>
     <p class="note">Крестик убирает существо из очереди. Игрока можно вернуть кнопкой «+ Имя» под списком, а НПС удаляется насовсем.</p>
   </section>
@@ -240,25 +242,7 @@
       <button id="encounterReinforce" type="button" class="small" disabled>Добавить выбранных</button>
     </div>
   </details>
-    <section class="gm-only">
-    <h2>Состояния</h2>
-    <label for="who">Существо</label>
-    <select id="who"></select>
-    <label for="cond">Состояние</label>
-    <div class="ac">
-      <input id="cond" placeholder="Выберите из списка или впишите своё" autocomplete="off" style="width:100%">
-      <ul class="aclist" id="condList" hidden></ul>
-    </div>
-    <label for="tagNote">Заметка к состоянию (необязательно)</label>
-    <div class="ac">
-      <input id="tagNote" placeholder="Выберите из списка или впишите" autocomplete="off" style="width:100%">
-      <ul class="aclist" id="acList" hidden></ul>
-    </div>
-    <label for="dur">Длительность</label>
-    <select id="dur"><option value="1">1 раунд</option><option value="10">10 раундов</option><option value="50">50 раундов (5 мин)</option><option value="100">100 раундов (10 мин)</option><option value="inf" selected>бессрочно</option></select>
-    <div class="stack" style="margin-top:12px"><button class="primary" id="apply">Подтвердить</button></div>
-    <p class="note">Клик по состоянию рядом с существом снимает его. Состояния сохраняются автоматически.</p>
-  </section>
+
 </div>
 <div class="gm-only a-act"><div id="stat"></div></div>
 <section class="a-all gm-only">
@@ -299,24 +283,61 @@
       </form>
     </dialog>
     <div id="statAll" role="region" aria-label="Статблоки НПС"></div>
+    <section id="gmWorkspacePanel" class="gm-only" aria-label="Рабочие карточки НПС" hidden>
+      <div class="gm-workspace-toolbar">
+        <div><h2>Карточки НПС</h2><p class="note" id="gmWorkspaceHint" role="status">Расположение зафиксировано.</p></div>
+        <div class="bar">
+          <button id="gmWorkspaceEdit" type="button" class="small">Редактировать</button>
+          <button id="gmWorkspaceReset" type="button" class="small" hidden>Разложить автоматически</button>
+          <button id="gmWorkspaceConfirm" type="button" class="small primary" hidden>Подтвердить</button>
+          <button id="gmWorkspaceCancel" type="button" class="small" hidden>Отмена</button>
+        </div>
+      </div>
+      <div id="gmWorkspaceViewport" tabindex="0" role="region" aria-label="Доска карточек НПС">
+        <div id="gmWorkspaceBoard"></div>
+        <p id="gmWorkspaceEmpty" class="note" hidden>Добавь НПС в бой, чтобы появились карточки. <a href="#tracker">Перейти в бой</a></p>
+      </div>
+    </section>
 </section>
 </main>
+<dialog id="gmWorkspaceConditionsDialog" class="encounter-dialog gm-only" aria-labelledby="combatConditionsTitle">
+  <section class="gm-only" id="combatConditions">
+    <h2 id="combatConditionsTitle">Состояния</h2>
+    <label for="who">Существо</label>
+    <select id="who"></select>
+    <label for="cond">Состояние</label>
+    <div class="ac">
+      <input id="cond" placeholder="Выберите из списка или впишите своё" autocomplete="off" style="width:100%">
+      <ul class="aclist" id="condList" hidden></ul>
+    </div>
+    <label for="tagNote">Заметка к состоянию (необязательно)</label>
+    <div class="ac">
+      <input id="tagNote" placeholder="Выберите из списка или впишите" autocomplete="off" style="width:100%">
+      <ul class="aclist" id="acList" hidden></ul>
+    </div>
+    <label for="dur">Длительность</label>
+    <select id="dur"><option value="1">1 раунд</option><option value="10">10 раундов</option><option value="50">50 раундов (5 мин)</option><option value="100">100 раундов (10 мин)</option><option value="inf" selected>бессрочно</option></select>
+    <div class="stack" style="margin-top:12px"><button class="primary" id="apply">Подтвердить</button><button id="gmWorkspaceConditionCancel" type="button">Отмена</button></div>
+    <p class="note">Клик по состоянию рядом с существом снимает его. Состояния сохраняются автоматически.</p>
+  </section>
+</dialog>
 <div class="absent" id="absent"></div>
 </div>
-<script src="./js/battle.js?v=57"></script>
+<script src="./js/battle.js?v=59"></script>
+<script src="./js/gm-workspace.js?v=59"></script>
 <script src="./js/lore.js"></script>
 <script src="./js/articles.js?v=25"></script>
 <script src="./js/map-view.js?v=25"></script>
 <script src="./js/mindmap.js?v=25"></script>
 <script src="./js/calendar.js?v=25"></script>
-<script src="./js/navigation.js?v=58"></script>
+<script src="./js/navigation.js?v=59"></script>
 <script src="./vendor/firebase/10.12.2/firebase-app-compat.js"></script>
 <script src="./vendor/firebase/10.12.2/firebase-auth-compat.js"></script>
 <script src="./vendor/firebase/10.12.2/firebase-firestore-compat.js"></script>
 <script src="./js/data.js?v=44"></script>
 <script src="./js/statistics.js?v=11"></script>
 <script src="./js/combat-sync.js?v=36"></script>
-<script src="./js/settings.js?v=45"></script>
+<script src="./js/settings.js?v=59"></script>
 <script src="./js/login.js"></script>
 <script src="./js/player-queue.js?v=36"></script>
 <script src="./js/sheets.js?v=56"></script>

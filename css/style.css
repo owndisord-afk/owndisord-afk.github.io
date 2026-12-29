@@ -695,3 +695,146 @@ nav.top .authbox .auth-email{min-width:0;overflow:hidden;text-overflow:ellipsis;
   .encounter-group-heading [data-remove]{margin-left:auto}
 }
 
+
+/* DND-022: shared geometry and controls of the GM workspace, independent of its layout. */
+#v-tracker.gm-workspace-mode [hidden]{display:none!important}
+#v-tracker.gm-workspace-mode .a-act,
+#v-tracker.gm-workspace-mode #statAll,
+#v-tracker.gm-workspace-mode #addForm{display:none}
+#v-tracker.gm-workspace-mode .a-all{position:static;height:auto;overflow:visible;min-width:0;padding:0;border:0;background:none}
+#gmWorkspacePanel{padding:0;background:none;border:0;min-width:0}
+.gm-workspace-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.gm-workspace-toolbar>div:first-child{display:flex;align-items:baseline;flex-wrap:wrap;gap:10px}
+.gm-workspace-toolbar h2,.gm-workspace-toolbar p{margin:0}
+#gmWorkspaceViewport{overflow:auto;max-width:100%;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:10px;overscroll-behavior-x:contain}
+#gmWorkspaceBoard{position:relative;min-height:320px}
+#gmWorkspaceBoard.editing{background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:16px 16px}
+.gm-workspace-card{position:absolute;display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);background:var(--panel2);border-radius:9px;overflow:hidden}
+.gm-workspace-card.current{border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass)}
+.gm-workspace-card.dragging{z-index:2;box-shadow:0 8px 24px #0006}
+.gm-workspace-card-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:10px}
+.gm-workspace-card-body>.blk{margin:0;padding:0;background:none;border:0;min-width:0}
+.gm-workspace-card-body>.blk.combat-npc-current{border:0}
+.gm-workspace-card-body input,.gm-workspace-card-body button{font-size:inherit}
+.gm-workspace-card-body .note{font-size:.8rem}
+.gm-workspace-card-body .stat-details{margin-top:8px}
+.gm-workspace-adjustments,.gm-workspace-condition-row{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-top:8px}
+.gm-workspace-adjustments label{display:flex;align-items:center;gap:4px;margin:0}
+.gm-workspace-adjustments input{width:58px;padding:4px 5px}
+.gm-workspace-condition-row .tags{flex:1;min-width:0}
+.gm-workspace-condition-row .tag{font-size:.8rem;padding:2px 7px}
+.gm-workspace-move,.gm-workspace-resize{display:none;touch-action:none;user-select:none;z-index:1}
+.editing .gm-workspace-move{display:block;cursor:move;border-radius:0;padding:4px 8px;font-size:.8rem;color:var(--brass);font-weight:600;text-align:left;flex:none}
+.editing .gm-workspace-resize{display:block;position:absolute;right:0;bottom:0;cursor:nwse-resize;border-radius:7px 0 0 0;font-weight:700;padding:2px 7px;color:var(--brass)}
+#gmWorkspaceEmpty{margin:0}
+
+/* DND-022: approved layout B (left initiative, remaining area for NPC cards). */
+#v-tracker.gm-workspace-mode>main{grid-template-columns:minmax(245px,290px) minmax(0,1fr);max-width:none;padding:12px 16px;gap:12px;align-items:start}
+#v-tracker.gm-workspace-mode .lcol{gap:10px;min-width:0}
+#v-tracker.gm-workspace-mode .lcol>section{padding:10px}
+#v-tracker.gm-workspace-mode .lcol>section:first-child>p.note{display:none}
+#v-tracker.gm-workspace-mode .encounter-combat-header{padding:10px 16px;gap:8px}
+#v-tracker.gm-workspace-mode .encounter-combat-title{gap:8px}
+#v-tracker.gm-workspace-mode .encounter-combat-title h1{font-size:23px}
+#v-tracker.gm-workspace-mode .encounter-combat-tools button,#v-tracker.gm-workspace-mode .encounter-start select{font-size:13px;min-height:32px;padding:5px 9px}
+#v-tracker.gm-workspace-mode .spell-color-legend{font-size:10px;gap:5px}
+#v-tracker.gm-workspace-mode .combat-initiative-heading{gap:6px;margin-bottom:8px!important}
+#v-tracker.gm-workspace-mode .combat-initiative-heading h2{font-size:16px}
+#v-tracker.gm-workspace-mode .combat-initiative-heading button{font-size:12px;padding:4px 6px}
+#v-tracker.gm-workspace-mode #list{gap:6px}
+#v-tracker.gm-workspace-mode #list .row{grid-template-columns:minmax(0,1fr);gap:4px;padding:6px 7px;border-left-width:4px;font-size:13px}
+#v-tracker.gm-workspace-mode #list .name{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+#v-tracker.gm-workspace-mode #list .name small{font-size:10px;margin-left:3px}
+#v-tracker.gm-workspace-mode #list .name .del{margin-left:auto;font-size:12px;padding:1px 5px}
+#v-tracker.gm-workspace-mode #list .init-wrap{display:none}
+#v-tracker.gm-workspace-mode #list .tags{grid-column:1;gap:3px;order:2}
+#v-tracker.gm-workspace-mode #list .tag,#v-tracker.gm-workspace-mode #list .tag .tt{font-size:11px;padding:2px 5px}
+#v-tracker.gm-workspace-mode #list .tag .tn{font-size:10px}
+#v-tracker.gm-workspace-mode .workspace-initiative-hp{order:1;grid-column:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;text-align:center;font-size:11px}
+#v-tracker.gm-workspace-mode .workspace-initiative-hp>span,#v-tracker.gm-workspace-mode .workspace-initiative-hp>label{margin:0;display:flex;flex-direction:column;gap:2px;color:var(--muted);min-width:0}
+#v-tracker.gm-workspace-mode .workspace-initiative-hp small{font-size:10px;line-height:1.15;white-space:nowrap}
+#v-tracker.gm-workspace-mode .workspace-initiative-hp input,#v-tracker.gm-workspace-mode .workspace-initiative-hp b{width:100%;min-width:0;padding:2px 1px;text-align:center;font-size:12px;line-height:1.4;background:var(--panel);border:1px solid var(--line);border-radius:4px}
+#v-tracker.gm-workspace-mode .workspace-initiative-hp input{appearance:textfield}
+#v-tracker.gm-workspace-mode .workspace-initiative-hp input::-webkit-inner-spin-button,#v-tracker.gm-workspace-mode .workspace-initiative-hp input::-webkit-outer-spin-button{appearance:none}
+#v-tracker.gm-workspace-mode .workspace-initiative-hp .npc-recharges{grid-column:1/-1}
+.gm-workspace-card-body{font-size:13px;line-height:1.35}
+.gm-workspace-card-body .stat-sheet-link{font-size:16px}
+.gm-workspace-card-body .stat-fight-name{font-size:16px;margin:0}
+.gm-workspace-card-body .combat-stat-heading{align-items:flex-start;justify-content:space-between;gap:5px;flex-wrap:wrap}
+.gm-workspace-card-body .combat-stat-heading>div:first-child{flex:0 1 auto;max-width:100%}
+.gm-workspace-card-body .combat-stat-heading>.workspace-card-tags{flex:1;display:flex;gap:3px;min-width:0;justify-content:flex-start}
+.gm-workspace-card-body .workspace-card-tags:empty{display:none}
+.gm-workspace-card-body .workspace-card-tags .tag{font-size:11px;padding:2px 5px}
+.gm-workspace-card-body .workspace-card-tags .tt{font-size:11px}
+.gm-workspace-card-body .workspace-card-tags .tn{font-size:10px}
+.gm-workspace-card-body .combat-reaction{margin-left:auto}
+.gm-workspace-card-body .combat-ability-scores{font-size:11px;margin:5px 0}
+.gm-workspace-card-body .combat-damage{font-size:12px}
+@media(min-width:821px){#v-tracker.gm-workspace-mode .lcol{position:sticky;top:calc(var(--combat-nav-height,62px) + var(--combat-header-height,73px) + 10px);max-height:calc(100dvh - var(--combat-panel-insets,190px));overflow:auto;overscroll-behavior:contain}}
+@media(max-width:820px){#v-tracker.gm-workspace-mode>main{grid-template-columns:minmax(0,1fr);padding:10px}.gm-workspace-toolbar{gap:6px}#v-tracker.gm-workspace-mode #list{max-height:36vh;overflow:auto}}
+#v-tracker.gm-workspace-mode #combatStatus:has(#combatMessage:empty):not(:has(#retryCombat:not([hidden]))){height:0;min-height:0;margin:0;padding:0;overflow:hidden}
+#v-tracker.gm-workspace-mode .workspace-initiative-hp .npc-recharges{display:none}
+.gm-workspace-card-body{scrollbar-gutter:stable}
+/* Shared NPC combat statblock: the approved compact indicator group. */
+.combat-metrics{display:flex;flex-wrap:wrap;gap:5px;justify-content:flex-start;max-width:100%;align-items:flex-end;margin:7px 0 5px}
+.combat-metric{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0;gap:1px;padding:0;background:none;border:0}
+.combat-metric-label{color:var(--muted);font-size:10px;line-height:1.15;text-align:center;white-space:nowrap}
+.combat-metric-icon{position:relative;display:grid;place-items:center;width:29px;height:26px}
+.combat-metric-icon.circle{width:26px;height:26px}
+.combat-metric-icon.eye{width:31px;height:26px}
+.combat-metric-icon svg{width:100%;height:100%;fill:var(--panel);stroke:none}
+.combat-metric-icon b{position:absolute;font-size:13px;line-height:1;color:var(--text)}
+.combat-hp-ratio{height:26px;display:flex;align-items:center;justify-content:flex-start;gap:3px;font-size:13px;white-space:nowrap;width:100%;min-width:0}
+.combat-hp-ratio svg{width:16px;height:16px;flex:none;fill:var(--npc);stroke:none}
+.combat-hp-ratio>span{color:var(--muted)}
+.combat-hp-ratio input{width:3.7ch;min-width:2ch;max-width:5ch;color:var(--pc);appearance:textfield;padding:1px;text-align:center;background:none;border:0;font-weight:700}
+.combat-hp-ratio input::-webkit-inner-spin-button,.combat-hp-ratio input::-webkit-outer-spin-button{appearance:none}
+.combat-metrics+.hpbar{background:var(--panel)}
+
+/* Speed icons stay together; metric groups may wrap on narrow cards. */
+.combat-metrics>.combat-metric:nth-child(1),.combat-metrics>.combat-metric:nth-child(2){width:32px;flex:none}
+.combat-metrics>.combat-metric:nth-child(3){width:43px;flex:none}
+.combat-metrics>.combat-hp-metric{min-width:72px;flex:none}
+.combat-speed-metric{flex:none;max-width:100%}
+.combat-speed-icons{display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:2px;padding:0 2px;border:1px solid var(--panel);border-radius:5px;max-width:100%}
+.combat-speed-icon{display:grid;place-items:center;position:relative;width:30px;height:24px;flex:none}
+.combat-speed-icon svg{width:100%;height:100%;fill:var(--panel)}
+.combat-speed-icon b{position:absolute;font-size:12px;line-height:1;color:var(--text);text-shadow:0 1px 2px var(--bg)}
+
+/* User-approved density refinement: slightly larger shield and thick speed silhouettes. */
+.combat-metrics>.combat-metric:first-child{width:39px}
+.combat-metric-icon.shield{width:35px;height:32px}
+.combat-metric-icon.circle,.combat-metric-icon.eye{height:32px}
+.combat-hp-ratio{height:32px}
+.combat-speed-icon{width:35px;height:30px}
+.combat-speed-icon b{font-size:13px}
+
+/* Final selection: numbers below the licensed silhouettes, on one compact strip. */
+.combat-metrics{align-items:center}
+.combat-speed-metric{align-self:center}
+.combat-speed-icons{padding:0 2px}
+.combat-speed-icon{width:35px;height:35px;grid-template-rows:20px 13px;gap:0}
+.combat-speed-icon svg{width:32px;height:20px;fill:var(--panel)}
+.combat-speed-icon b{position:static;font-size:13px;line-height:13px;text-shadow:none}
+
+.combat-speed-icon[data-speed-kind=fly] svg{transform:scaleX(1.24)}
+/* Reduce just the movement silhouettes; preserve the numeric row and group height. */
+.combat-speed-icon svg{width:27px;height:17px;align-self:center}
+/* Brighter blue only behind the movement glyphs; keep the dark border and white text. */
+.combat-speed-icons{background:#425a74}
+
+/* One centered condition dialog for both GM combat views. */
+#gmWorkspaceConditionsDialog{width:min(480px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;margin:auto}
+#gmWorkspaceConditionsDialog #combatConditions{margin:0;padding:20px;border:0;border-radius:0}
+#gmWorkspaceConditionsDialog #combatConditionsTitle{color:var(--brass);font-size:20px;margin-bottom:14px}
+#gmWorkspaceConditionsDialog #combatConditions :is(select,input){width:100%}
+#gmWorkspaceConditionsDialog #combatConditions .stack{display:flex;flex-direction:row;justify-content:flex-end;gap:8px}
+#gmWorkspaceConditionsDialog #combatConditions button{min-height:38px}
+
+/* Keep the shared condition button on the same header row even in the narrow GM column. */
+.combat-initiative-heading{flex-wrap:nowrap;align-items:center}
+.combat-initiative-heading h2{flex:1 1 auto;min-width:0;line-height:1.15}
+.combat-initiative-heading #gmWorkspaceConditionsToggle{flex:0 0 auto;white-space:nowrap}
+#v-tracker.gm-workspace-mode .combat-initiative-heading{gap:5px}
+#v-tracker.gm-workspace-mode .combat-initiative-heading h2{font-size:15px}
+#v-tracker.gm-workspace-mode .combat-initiative-heading #gmWorkspaceConditionsToggle{font-size:11px;padding:4px 5px}
