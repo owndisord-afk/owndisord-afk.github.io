@@ -201,5 +201,54 @@ service cloud.firestore {
       allow create: if isPlayer() && validPlayerTag(request.resource.data);
       allow delete: if isGM();
     }
+
+    // Campaign maps. Marker coordinates are normalized, and hidden records are never read by players.
+    function validMapCity(cityId) {
+      return cityId in ['city-0', 'city-1', 'city-2', 'city-3', 'city-4'];
+    }
+    function validMapPlaceId(cityId, placeId) {
+      return placeId.matches(cityId + '-([0-9]+|new-[A-Za-z0-9_-]{1,40})');
+    }
+    function validMapPlace(cityId, placeId, data) {
+      return validMapCity(cityId) && validMapPlaceId(cityId, placeId)
+        && data.keys().hasAll(['name','note','n','parent','number','visible','x','y','revision'])
+        && data.keys().hasOnly(['name','note','n','parent','number','visible','x','y','revision'])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 180
+        && data.note is string && data.note.size() <= 3000
+        && data.n is int && data.n >= 1 && data.n <= 5
+        && (data.parent == null || (data.parent is string && validMapPlaceId(cityId,data.parent) && data.parent != placeId))
+        && data.number is int && data.number > 0 && data.number < 1000000
+        && data.visible is bool
+        && ((data.x == null && data.y == null)
+          || ((data.x is int || data.x is float) && (data.y is int || data.y is float)
+              && data.x >= 0 && data.x <= 1 && data.y >= 0 && data.y <= 1))
+        && data.revision is int && data.revision >= 0;
+    }
+    match /mapCities/{cityId} {
+      // No visible place list, names or secret counts in this shared metadata document.
+      allow get: if validMapCity(cityId) && campaignMember();
+      allow create: if validMapCity(cityId) && isGM()
+        && request.resource.data.keys().hasOnly(['version'])
+        && request.resource.data.version == 1;
+      match /private/counter {
+        allow get: if validMapCity(cityId) && isGM();
+        allow create, update: if validMapCity(cityId) && isGM()
+          && request.resource.data.keys().hasOnly(['nextNumber'])
+          && request.resource.data.nextNumber is int
+          && request.resource.data.nextNumber > 0 && request.resource.data.nextNumber < 1000000
+          && (!exists(/databases/$(database)/documents/mapCities/$(cityId)/private/counter)
+              || request.resource.data.nextNumber == resource.data.nextNumber + 1);
+      }
+      match /places/{placeId} {
+        allow read: if validMapCity(cityId)
+          && (isGM() || (isPlayer() && resource.data.visible == true));
+        allow create: if isGM() && validMapPlace(cityId,placeId,request.resource.data)
+          && request.resource.data.revision in [0,1];
+        allow update: if isGM() && validMapPlace(cityId,placeId,request.resource.data)
+          && request.resource.data.number == resource.data.number
+          && request.resource.data.parent == resource.data.parent
+          && request.resource.data.revision == resource.data.revision + 1;
+      }
+    }
   }
 }

@@ -1,15 +1,9 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Карта мест кампании</title>
-<link rel="stylesheet" href="./css/map.css?v=25">
-</head>
-<body>
-<h1>Карта мест кампании</h1>
-<div id="root"></div>
-<script src="./js/map-data.js?v=25"></script>
-<script src="./js/map.js?v=25"></script>
-</body>
-</html>
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Карта мест кампании</title><link rel="stylesheet" href="./css/map.css?v=60"></head><body><main><nav class="city-nav" id="cityNav" aria-label="Города кампании" role="tablist"></nav><div class="title-row"><div><div class="eyebrow">Карта мест · город</div><h1 id="cityTitle">Салташ</h1></div>
+<div class="toolbar gm" id="tools" hidden><select id="pick" aria-label="Выбрать место"></select><button id="new">+ Новое место</button><button class="primary" id="place">Разместить метку</button></div></div>
+<div id="mapLoadStatus" role="status" hidden></div><div class="scene" id="scene"><div id="noMap" class="no-map-note" hidden>У этого города пока нет изображения карты. Существующая схема мест доступна ниже.</div><figure id="mapFigure"><div class="viewport" id="viewport"><div class="stage" id="stage"><div class="map" id="map"><img id="cityImage" alt="Карта города" width="1611" height="2048" draggable="false"><div id="markers"></div></div></div></div>
+<div class="zoom" aria-label="Масштаб карты"><button id="minus" aria-label="Уменьшить">−</button><span id="zoomLabel">100%</span><button id="plus" aria-label="Увеличить">+</button><button id="fitWidth" aria-pressed="false">По ширине</button><button id="fit" aria-pressed="false">По размеру</button></div><a id="fullMapLink" class="city-map-full-link" target="_blank" rel="noopener">Полный размер ↗</a><div class="map-caption">Колёсико · масштаб / ЛКМ · перемещение</div></figure><div id="status" role="status"></div>
+<aside class="detail" id="detail" hidden aria-live="polite"><div class="detail-top"><span class="muted">Выбранное место</span><button class="close" id="closeDetail" aria-label="Закрыть">×</button></div><h3 id="detailName"></h3><span class="pill" id="detailMeta"></span><p id="detailNote"></p><div class="actions gm"><button id="edit">Редактировать</button><button id="removeMarker">Убрать метку</button></div><button class="link" id="showCircle">К месту в схеме ↓</button></aside></div>
+<div class="places-head" id="placesHead"><h2>Места города</h2><span id="count"></span></div><div class="wrap" id="placesWrap"><div class="canvas" id="canvas"></div></div>
+</main>
+<dialog id="editor"><form id="form"><h2 id="editorTitle"></h2><label>Название<input id="name" required maxlength="180"></label><label>Описание<textarea id="note" maxlength="3000"></textarea></label><label>Значимость<select id="importance"><option value="1">1 · крупный</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5 · маленький</option></select></label><label><input type="checkbox" id="visible" checked> Видно игрокам</label><div class="actions"><button type="button" id="cancel">Отмена</button><button class="primary" type="submit">Сохранить</button></div></form></dialog>
+<script src="./js/map-data.js?v=25"></script><script src="./js/map.js?v=60"></script></body></html>

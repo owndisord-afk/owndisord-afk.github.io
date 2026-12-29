@@ -51,13 +51,7 @@ const campaignSearch = (() => {
     const sections = Array.from($('navMenu').querySelectorAll('a[data-n]'))
       .filter(link => link.dataset.n !== 'mindmap' || !mobileNavigation.matches)
       .map(link => entry(link.textContent, 'Раздел', link.hash));
-    const places = campaignCities.flatMap(city => [
-      entry(city.name, 'Карты', href('cities', city.id)),
-      ...city.items.map(item => {
-        const [, name, note] = item.txt.match(/^([^(]*)(.*)$/);
-        return entry(name, 'Карты · ' + city.name, href('cities', item.id), note);
-      })
-    ]);
+    const places = campaignCities.map(city => entry(city.name, 'Карты', href('cities', city.id)));
     return [...sections, ...places,
       ...S.creatures.filter(creature => creature.active).map(creature => entry(creature.name, 'Текущий бой', '#tracker'))];
   }
@@ -128,6 +122,9 @@ const campaignSearch = (() => {
     };
     const collection = async name => docs(await fdb.collection(name).get());
     const sources = [
+      ['Карты', async () => (await Promise.all(campaignCities.map(async city=>
+        (await campaignMapStore.read(city.id)).map(item=>entry(item.name,'Карты · '+city.name,href('cities',item.id),item.note))
+      ))).flat()],
       ['NPC', async () => (NPCS || await collection('npcs')).map(n => sheet(n, 'npc', 'NPC'))],
       ['Персонажи', async () => (PCS || await collection('pcs')).map(n => sheet(n, 'pcs', 'Персонажи'))],
       ['Лор', async () => (await collection('lore')).filter(doc => Object.hasOwn(NAMES, doc.id))

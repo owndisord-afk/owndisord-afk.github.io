@@ -91,7 +91,7 @@
     </section>
   </div>
 </div>
-<div class="view" id="v-cities"><iframe id="citiesFrame" title="Карта мест кампании" style="display:block;width:100%;height:calc(100vh - 110px);min-height:600px;border:0;background:#f6f1e7"></iframe></div>
+<div class="view" id="v-cities"><iframe id="citiesFrame" title="Карта мест кампании" style="display:block;width:100%;height:calc(100vh - 110px);min-height:600px;border:0;background:var(--bg)"></iframe></div>
 <div class="view" id="v-articles"><div class="article-wrap">
   <div class="article-head"><div><h1>Статьи кампании</h1><div class="note">Истории, заметки, описания мест и важные записи мира</div></div><div class="bar"><button id="articleNew" class="primary gm-only">＋ Новая статья</button><button id="articleSave" class="primary gm-only" hidden>Сохранить</button><button id="articleCancel" class="gm-only" hidden>Отмена</button><button id="articleEdit" class="gm-only" hidden>Редактировать</button><button id="articleDelete" class="gm-only" type="button" hidden>Удалить</button></div></div>
   <div class="article-layout"><aside class="article-list"><h2>Библиотека</h2><div id="articleList"><p class="note">Загрузка…</p></div></aside><article class="article-paper" id="articlePaper"><div id="articleTitle" class="doc"><h2>Выберите статью</h2><p class="note">Статьи будут отображаться здесь.</p></div><div id="articleEditorArea" hidden><input id="articleTitleInput" class="article-title-input" placeholder="Название статьи"><div class="article-toolbar" id="articleToolbar"><button data-cmd="bold"><b>Ж</b></button><button data-cmd="italic"><i>К</i></button><button data-cmd="underline"><u>Ч</u></button><button data-cmd="formatBlock" data-val="h2">Заголовок</button><button data-cmd="formatBlock" data-val="h3">Подзаголовок</button><button data-cmd="insertUnorderedList">• Список</button><button data-cmd="insertOrderedList">1. Список</button><button data-cmd="formatBlock" data-val="blockquote">Цитата</button><button id="articleImage">＋ Изображение</button><button id="articleLink">Ссылка</button></div><div id="articleEditor" class="article-editor" contenteditable="true"></div><input id="articleImageFile" type="file" accept="image/*" hidden></div><div class="article-meta" id="articleMeta"></div></article></div>
@@ -327,7 +327,7 @@
 <script src="./js/gm-workspace.js?v=59"></script>
 <script src="./js/lore.js"></script>
 <script src="./js/articles.js?v=25"></script>
-<script src="./js/map-view.js?v=25"></script>
+<script src="./js/map-view.js?v=60"></script>
 <script src="./js/mindmap.js?v=25"></script>
 <script src="./js/calendar.js?v=25"></script>
 <script src="./js/navigation.js?v=59"></script>
@@ -342,7 +342,8 @@
 <script src="./js/player-queue.js?v=36"></script>
 <script src="./js/sheets.js?v=56"></script>
 <script src="./js/map-data.js?v=25"></script>
-<script src="./js/search.js?v=58"></script>
+<script src="./js/map-store.js?v=60"></script>
+<script src="./js/search.js?v=60"></script>
 <script src="./js/encounters.js?v=46"></script>
 <script src="./js/startup.js?v=26"></script>
 <script src="./js/pwa.js"></script>
