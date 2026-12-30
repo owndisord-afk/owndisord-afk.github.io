@@ -28,9 +28,7 @@ function openSheetEditor(root, parts, source){
     var data = source ? Object.assign(blank(), JSON.parse(JSON.stringify(source))) : blank();
     if(HK==='pcs' && !String(data.initiativeName||'').trim()) data.initiativeName = data.name||'';
     if(HK==='npc'){
-      data.spells=Object.fromEntries(Object.entries(data.spells||{}).map(function([level,value]){
-        return [level,spellEntries(value).filter(Boolean)];
-      }));
+      data.spells=normaliseNpcSpells(data.spells);
     }
     data.abilities = (data.abilities||[]).map(function(a){return Object.assign({name:'',note:'',text:'',tr:false,trn:1,trp:'day',rc:false,rcv:[],action:''},a);});
     data.attacks = (data.attacks||[]).map(function(a){return Object.assign({name:'',hit:'',note:'',text:'',action:''},a);});
@@ -128,8 +126,8 @@ function sheetHTML(n){
   if(sk.length) h += '<p><b>Навыки:</b> '+sk.join(', ')+'</p>';
   (HK==='npc'?NPC_SHEET_LISTS:LISTS).forEach(function(l){ if((n[l[0]]||[]).length) h += '<p><b>'+l[1]+':</b> '+n[l[0]].map(esc).join(', ')+'</p>'; });
   if(n.mage){
-    var rows = ''; var cz0 = spellLinks((n.spells||{})[0],HK==='npc'); if(cz0) rows += '<tr><td>Заг.</td><td><div class="spl">'+cz0+'</div></td></tr>';
-    for(var l=1;l<=9;l++){ var c = (n.slots||{})[l]||0; if(c){ var sp0 = spellLinks((n.spells||{})[l],HK==='npc'); rows += '<tr><td>'+l+'</td><td>'+new Array(c+1).join('<span class="slot"></span>')+(sp0?'<div class="spl">'+sp0+'</div>':'')+'</td></tr>'; } }
+    var rows = '', tracker=npc?{used:{},interactive:false}:null; var cz0 = spellLinks((n.spells||{})[0],npc,tracker); if(cz0) rows += '<tr><td>Заг.</td><td><div class="spl">'+cz0+'</div></td></tr>';
+    for(var l=1;l<=9;l++){ var c = (n.slots||{})[l]||0, sp0 = (c||npc)?spellLinks((n.spells||{})[l],npc,tracker):''; if(c||sp0){ rows += '<tr><td>'+l+'</td><td>'+new Array(c+1).join('<span class="slot"></span>')+(sp0?'<div class="spl">'+sp0+'</div>':'')+'</td></tr>'; } }
     h += '<div class="blk"><b>Ячейки заклинаний</b> <span class="note">СЛ спасброска: '+dash(n.dc)+'</span><table class="st">'+(rows||'<tr><td colspan="2" class="note">Не настроены</td></tr>')+'</table></div>';
   }
   if(n.desc) h += '<div class="blk"><b>Описание</b><p style="white-space:pre-wrap">'+esc(n.desc)+'</p></div>';
@@ -180,7 +178,9 @@ function npcSpellLevelHTML(level){
       '<input data-p="'+prefix+'name" aria-label="Название" placeholder="Название" value="'+escA(spell.name||'')+'">'+
       '<input data-p="'+prefix+'url" aria-label="Ссылка" placeholder="https://…" inputmode="url" value="'+escA(spell.url||'')+'">'+
       '<select data-p="'+prefix+'action" aria-label="Тип действия"><option value="">Не выбрано</option>'+actionTypeOptions(spell.action)+'</select>'+
-      '<button type="button" class="small" data-a="rmNpcSpell" data-i="'+index+'" aria-label="Удалить строку '+(index+1)+'" title="Удалить строку">×</button></div>';
+      '<div class="npc-spell-controls"><label class="npc-spell-tracker-toggle"><input type="checkbox" data-p="'+prefix+'tr" data-spell-tracker-toggle data-re="1"'+(spell.tr?' checked':'')+'> Трекер</label>'+
+      (spell.tr?'<div class="npc-spell-tracker-fields"><input type="number" min="1" max="100" step="1" required aria-label="Использований" title="Использований" data-num="1" data-p="'+prefix+'trn" value="'+escA(spell.trn??1)+'"><select data-p="'+prefix+'trp" aria-label="Период трекера"><option value="day"'+(spell.trp!=='round'?' selected':'')+'>За день</option><option value="round"'+(spell.trp==='round'?' selected':'')+'>За раунд</option></select></div>':'')+
+      '<button type="button" class="small" data-a="rmNpcSpell" data-i="'+index+'" aria-label="Удалить строку '+(index+1)+'" title="Удалить строку">×</button></div></div>';
   }).join('');
   return '<fieldset class="npc-spell-level" data-spell-level="'+level+'"><legend>'+title+'</legend>'+rows+
     '<button type="button" class="small" data-a="addNpcSpell">Добавить '+(level===0?'заговор':'заклинание')+'</button></fieldset>';
@@ -287,9 +287,12 @@ function formHTML(){
     h += '</div>'+F('dc','СЛ спасброска от заклинаний',e.dc)+F('spellAtk','Мод. атаки закл.',e.spellAtk);
     if(HK==='npc'){
       h+=npcSpellLevelHTML(0);
+      var inactiveSpellLevels=[];
       for(var level=1;level<=9;level++){
-        if((e.slots||{})[level]>0) h+=npcSpellLevelHTML(level);
+        if(Number(e.slots?.[level])>0 || e.spells?.[level]?.length) h+=npcSpellLevelHTML(level);
+        else inactiveSpellLevels.push(level);
       }
+      if(inactiveSpellLevels.length) h+='<div class="npc-spell-add-level"><select aria-label="Уровень заклинаний без ячеек">'+inactiveSpellLevels.map(function(l){return '<option value="'+l+'">Уровень '+l+'</option>';}).join('')+'</select><button type="button" class="small" data-a="addNpcSpellLevel">Добавить уровень заклинаний</button></div>';
     }else{
       h += '<div class="fld"><label>Заговоры (по строке: Название | ссылка)</label><textarea rows="2" style="min-height:56px" data-p="spells.0">'+esc((e.spells||{})[0]||'')+'</textarea></div>';
       for(var l2=1;l2<=9;l2++){ if(((e.slots||{})[l2]||0)>0) h += '<div class="fld"><label>Заклинания '+l2+' уровня (по строке: Название | ссылка)</label><textarea rows="2" style="min-height:56px" data-p="spells.'+l2+'">'+esc((e.spells||{})[l2]||'')+'</textarea></div>'; }
@@ -387,6 +390,11 @@ function bindSheet(R){
       count.disabled=fixed;
     }
     setP(el.dataset.p, v);
+    if(el.hasAttribute('data-spell-tracker-toggle') && v){
+      var spell=getP(el.dataset.p.replace(/\.tr$/,''));
+      if(!spellTrackerId(spell)) spell.trackerId=crypto.randomUUID();
+      spell.trn=spellTrackerCount(spell);spell.trp=spell.trp==='round'?'round':'day';
+    }
     if(el.hasAttribute('data-damage-toggle') && v){
       var action=getP(el.dataset.p.replace(/.damageEnabled$/,''));
       if(!action.damage?.length) action.damage=[defaultDamageRow()];
@@ -396,7 +404,7 @@ function bindSheet(R){
     if(/^stats\./.test(el.dataset.p) || /^modOverrides\./.test(el.dataset.p) || el.dataset.p==='cr') refreshMods();
     if(el.dataset.re){
       again();
-      if(el.hasAttribute('data-distance-toggle') || el.hasAttribute('data-damage-toggle')) R.querySelector('[data-p="'+el.dataset.p+'"]')?.focus({preventScroll:true});
+      if(el.hasAttribute('data-distance-toggle') || el.hasAttribute('data-damage-toggle') || el.hasAttribute('data-spell-tracker-toggle')) R.querySelector('[data-p="'+el.dataset.p+'"]')?.focus({preventScroll:true});
     }else refreshSheetStatPreview();
   }
   R.addEventListener('input', function(e){
@@ -478,6 +486,14 @@ function bindSheet(R){
       R.querySelector('[data-p="'+(rows.length?path+'.'+next+'.count':path+'Enabled')+'"]')?.focus();
       return;
     }
+    if(HK==='npc' && a==='addNpcSpellLevel'){
+      var newLevel=Number(b.parentElement.querySelector('select').value);
+      if(newLevel>=1 && newLevel<=9 && !(ed.spells[newLevel]?.length)){
+        ed.spells[newLevel]=[{}];again();
+        R.querySelector('[data-p="spells.'+newLevel+'.0.name"]')?.focus();
+      }
+      return;
+    }
     if(HK==='npc' && (a==='addNpcSpell' || a==='rmNpcSpell')){
       var level=b.closest('[data-spell-level]').dataset.spellLevel, spells=ed.spells[level];
       var nextIndex;
@@ -528,9 +544,11 @@ function bindSheet(R){
         [data.abilities,data.attacks,data.lactions].flat().forEach(function(action){
           if(action.distanceEnabled===true) action.distance=normalizeActionDistance(action.distance);
         });
-        data.spells=Object.fromEntries(Object.entries(data.spells).map(function([level,spells]){
+        var invalidSpellTracker=R.querySelector('.npc-spell-tracker-fields :invalid');
+        if(invalidSpellTracker){invalidSpellTracker.reportValidity();return;}
+        data.spells=Object.fromEntries(Object.entries(normaliseNpcSpells(data.spells)).map(function([level,spells]){
           var filled=spells.filter(function(spell){return spell.name?.trim() || spell.url?.trim() || spell.action;});
-          return [level,filled.map(function(spell){return {name:spell.name||'',url:spell.url||'',action:spell.action||''};})];
+          return [level,filled.map(function(spell){return Object.assign({},spell,{name:spell.name||'',url:spell.url||'',action:spell.action||''});})];
         }).filter(function([level,spells]){return spells.length;}));
       }
       var kind = HK;

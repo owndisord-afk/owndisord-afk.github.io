@@ -1,6 +1,6 @@
 var KEY = 'dnd-initiative-v1';
 var encounterReserve=[];
-var NPC_LOCAL_FIELDS=['hp','tags','a','s','l','lock','reaction'];
+var NPC_LOCAL_FIELDS=['hp','tags','a','s','l','lock','reaction','spell'];
 function npcLocalPrefix(fightId){return KEY+'-npc:'+encodeURIComponent(fightId)+':';}
 function npcLocalKey(fightId,id,field){return npcLocalPrefix(fightId)+encodeURIComponent(id)+':'+field;}
 function readNpcLocalFields(creature,fightId){
@@ -499,8 +499,9 @@ function statHTML(c,N,previewNpc,layout){
   var spell='', showSpellAction=isGM() && (combatNpc || previewNpc);
   if(N.mage){
     var rows='';
-    for(var l=1;l<=9;l++){var cnt=(N.slots||{})[l]||0;if(!cnt)continue;var us=u.s[l]||0,cl='';for(var k=0;k<cnt;k++)cl+='<span class="slot'+(k<us?' used':'')+'" data-su="s" data-i="'+l+'" data-k="'+k+'"></span>';var sp=spellLinks((N.spells||{})[l],showSpellAction);rows+='<tr><td>'+l+'</td><td>'+cl+(sp?'<div class="spl">'+sp+'</div>':'')+'</td></tr>';}
-    var cz=spellLinks((N.spells||{})[0],showSpellAction);if(cz)rows='<tr><td>Заг.</td><td><div class="spl">'+cz+'</div></td></tr>'+rows;
+    var tracker=combatNpc?{used:u.spell||{},interactive:!previewNpc&&isGM()}:null;
+    for(var l=1;l<=9;l++){var cnt=(N.slots||{})[l]||0,sp=(cnt||combatNpc)?spellLinks((N.spells||{})[l],showSpellAction,tracker):'';if(!cnt&&!sp)continue;var us=u.s[l]||0,cl='';for(var k=0;k<cnt;k++)cl+='<span class="slot'+(k<us?' used':'')+'" data-su="s" data-i="'+l+'" data-k="'+k+'"></span>';rows+='<tr><td>'+l+'</td><td>'+cl+(sp?'<div class="spl">'+sp+'</div>':'')+'</td></tr>';}
+    var cz=spellLinks((N.spells||{})[0],showSpellAction,tracker);if(cz)rows='<tr><td>Заг.</td><td><div class="spl">'+cz+'</div></td></tr>'+rows;
     if(rows||spellInfo(N))spell='<hr class="sep"><div class="spellblock"><div class="spellhead"><b>Ячейки заклинаний</b>'+(spellInfo(N)?'<div class="spellparams">'+spellInfo(N)+'</div>':'')+'</div>'+(rows?'<table class="st">'+rows+'</table>':'')+'</div>';
   }else if(spellInfo(N))spell='<div class="spellblock spellblock-small"><div class="spellparams">'+spellInfo(N)+'</div></div>';
   blocks.spells=N.mage?spell:'';
@@ -702,6 +703,17 @@ function onSlot(e){
     if(total-usedL>=cost){ u.l[0] = usedL+cost; saveNpcLocalField(c,'l'); saveCombatChange(); renderStat(); }
     return;
   }
+  var spellButton=e.target.closest('[data-spell-use]');
+  if(spellButton){
+    e.preventDefault();e.stopPropagation();
+    if(spellButton.disabled||c.pc||!N)return;
+    var spellId=spellButton.dataset.spellUse, spell=Object.values(N.spells||{}).flatMap(spellEntries).find(function(s){return spellTrackerId(s)===spellId;});
+    var k=Number(spellButton.dataset.k);
+    if(!spell||!Number.isInteger(k)||k<0||k>=spellTrackerCount(spell))return;
+    var used=spellTrackerUsed(spell,u.spell),perSpell=u.spell||(u.spell={});
+    perSpell[spellId]=used===k+1?k:k+1;
+    saveNpcLocalField(c,'spell');saveCombatChange();renderStat();return;
+  }
   var sl = e.target.closest('.slot'); if(!sl) return;
   var m = (u[sl.dataset.su] = u[sl.dataset.su] || {}), i = sl.dataset.i, k = +sl.dataset.k, cur = m[i]||0;
   m[i] = (cur===k+1) ? k : k+1; saveNpcLocalField(c,sl.dataset.su); saveCombatChange(); renderStat();
@@ -762,11 +774,20 @@ function resetRoundTrackers(){
     var n=npcOf(c);
     if(!n) return;
     readNpcLocalFields(c,S.fightId);
-    if(!c.used || !c.used.a) return;
-    (n.abilities||[]).forEach(function(a,i){
-      if(a.tr && a.trp==='round' && !(c.used.lock && c.used.lock[i])) c.used.a[i]=0;
-    });
-    saveNpcLocalField(c,'a');
+    if(!c.used) return;
+    if(c.used.a){
+      (n.abilities||[]).forEach(function(a,i){
+        if(a.tr && a.trp==='round' && !(c.used.lock && c.used.lock[i])) c.used.a[i]=0;
+      });
+      saveNpcLocalField(c,'a');
+    }
+    if(c.used.spell){
+      Object.values(n.spells||{}).flatMap(spellEntries).forEach(function(spell){
+        var id=spellTrackerId(spell);
+        if(id && spell.trp==='round' && Object.hasOwn(c.used.spell,id))c.used.spell[id]=0;
+      });
+      saveNpcLocalField(c,'spell');
+    }
   });
 }
 function val(c){ var n=initiativeTotal(c); return n==null ? -Infinity : n; }

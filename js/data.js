@@ -77,14 +77,49 @@ function spellEntries(value){
       {name:line.slice(0,separator).trim(),url:line.slice(separator+1).trim(),action:''};
   });
 }
-function spellLinks(value,showAction){
+function spellTrackerCount(spell){
+  var n=Number(spell?.trn);
+  return Number.isInteger(n)&&n>=1&&n<=100?n:1;
+}
+function spellTrackerId(spell){
+  return spell?.tr===true && typeof spell.trackerId==='string' && /^[a-zA-Z0-9_-]{1,80}$/.test(spell.trackerId)?spell.trackerId:'';
+}
+function spellTrackerUsed(spell,used){
+  var id=spellTrackerId(spell), v=id&&Object.hasOwn(used||{},id)?Number(used[id]):0;
+  return Number.isFinite(v)?Math.max(0,Math.min(spellTrackerCount(spell),Math.floor(v))):0;
+}
+function normaliseNpcSpells(value){
+  var seen=new Set();
+  return Object.fromEntries(Object.entries(value||{}).map(function([level,spells]){
+    return [level,spellEntries(spells).filter(Boolean).map(function(spell){
+      var row=Object.assign({name:'',url:'',action:'',tr:false,trn:1,trp:'day'},spell);
+      if(row.tr){
+        if(!spellTrackerId(row)||seen.has(row.trackerId))row.trackerId=crypto.randomUUID();
+        seen.add(row.trackerId);
+        row.trn=spellTrackerCount(row);row.trp=row.trp==='round'?'round':'day';
+      }
+      return row;
+    })];
+  }));
+}
+function spellLinks(value,showAction,tracker){
   return spellEntries(value).map(function(spell){
     if(!spell || (!spell.name && !spell.url)) return '';
     var url=String(spell.url||'').trim(), name=esc(spell.name||url);
-    if(!/^https?:/i.test(url)) return spell.name?'<span class="spl-a">'+name+'</span>':'';
     var action=showAction && ACTION_TYPES.find(function(item){return item[0]===spell.action;});
     var cls='spl-a'+(showAction?' spell-link':'')+(action?' act-'+action[0]:'');
-    return '<a class="'+cls+'" href="'+escA(url)+'" target="_blank" rel="noopener"'+(action?' title="'+action[2]+'"':'')+'>'+name+'</a>';
+    var validUrl=/^https?:/i.test(url), id=tracker&&spellTrackerId(spell);
+    if(!id){
+      if(!validUrl)return spell.name?'<span class="spl-a">'+name+'</span>':'';
+      return '<a class="'+cls+'" href="'+escA(url)+'" target="_blank" rel="noopener"'+(action?' title="'+action[2]+'"':'')+'>'+name+'</a>';
+    }
+    var count=spellTrackerCount(spell),used=spellTrackerUsed(spell,tracker.used),period=spell.trp==='round'?'р.':'д.',dots='';
+    for(var k=0;k<count;k++){
+      var label=(k<used?'Восстановить':'Потратить')+' использование '+(k+1)+' из '+count+' — '+(spell.name||url);
+      dots+='<button type="button" class="spell-use'+(k<used?' used':'')+'" data-spell-use="'+escA(id)+'" data-k="'+k+'" aria-label="'+escA(label)+'" aria-pressed="'+(k<used?'true':'false')+'"'+(tracker.interactive?'':' disabled')+'></button>';
+    }
+    var labelHTML=validUrl?'<a class="spell-tracked-link" href="'+escA(url)+'" target="_blank" rel="noopener"'+(action?' title="'+action[2]+'"':'')+'>'+name+'</a>':'<span>'+name+'</span>';
+    return '<span class="'+cls+' spell-tracked">'+labelHTML+'<span class="spell-uses">'+dots+'<span class="spell-period">/ '+period+'</span></span></span>';
   }).join('');
 }
 function skillsLine(n){ return (n.skills||[]).map(function(nm){ var b = skillBonus(n,nm); return b==null ? '' : esc(nm)+' '+fm(b); }).filter(Boolean).join(', '); }
