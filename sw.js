@@ -1,11 +1,11 @@
 const CACHE_PREFIX = 'dnd-campaign-static:' + self.registration.scope + ':';
-const CACHE_NAME = CACHE_PREFIX + 'v62';
+const CACHE_NAME = CACHE_PREFIX + 'v63';
 const appUrl = path => new URL(path, self.registration.scope).href;
 const home = appUrl('./');
 const index = appUrl('index.html');
 const appFiles = [
   'index.html', 'map.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
-  'css/style.css?v=62', 'css/map.css?v=60',
+  'css/style.css?v=63', 'css/map.css?v=60',
   'vendor/firebase/10.12.2/firebase-app-compat.js',
   'vendor/firebase/10.12.2/firebase-auth-compat.js',
   'vendor/firebase/10.12.2/firebase-firestore-compat.js',
