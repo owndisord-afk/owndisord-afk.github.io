@@ -44,6 +44,12 @@ function route(){
     else if(v==='tracker' && !isGM()) v = 'queue';
   }
   ['lore','wiki','npc','pcs','cities','articles','mindmap','calendar','settings','tokens','tracker','queue','login','statistics','encounters'].forEach(function(id){ $('v-'+id).classList.toggle('on', id===v); });
+  var pageLabels={lore:'Лор',wiki:h==='wiki-ket'?'Кет':'Империя',npc:'NPC',pcs:'Игровые персонажи',cities:'Карты',articles:'Статьи',mindmap:'MindMap',calendar:'Календарь',settings:'Настройки',tokens:'Токены',queue:'Бой',login:'Вход',statistics:'Статистика',encounters:'Шаблоны боёв'};
+  $('navPageLabel').textContent=pageLabels[v]||'ДНД · Кампания';
+  $('navPageLabel').hidden=v==='tracker';
+  $('combatHeading').hidden=v!=='tracker';
+  $('combatHeader').hidden = v !== 'tracker';
+  document.querySelector('nav.top').classList.toggle('combat-nav-active', v === 'tracker');
   var nk = want==='wiki' ? 'lore' : want;
   Array.prototype.forEach.call(document.querySelectorAll('nav.top a'), function(a){ a.classList.toggle('on', a.dataset.n===nk); });
   if(v==='wiki') openWiki(h.slice(5));

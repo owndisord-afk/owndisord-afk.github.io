@@ -864,3 +864,92 @@ button.spell-use:disabled{opacity:1;cursor:default}
   .npc-spell-row{grid-template-columns:minmax(0,1fr)}
   .npc-spell-row>input,.npc-spell-controls{grid-column:1/-1}
 }
+
+/* Unified combat navigation: the single set of shared battle controls lives in the sticky main nav. */
+#combatHeader[hidden]{display:none!important}
+nav.top.combat-nav-active{justify-content:flex-start;flex-wrap:wrap;gap:8px;padding-block:9px}
+nav.top.combat-nav-active .nav-brand{flex:0 0 auto;white-space:nowrap}
+nav.top.combat-nav-active .nav-toggle, nav.top.combat-nav-active #campaignSearchOpen{flex:none}
+nav.top.combat-nav-active #combatHeader{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 8px;border:0;border-left:1px solid var(--line);background:none}
+nav.top.combat-nav-active .encounter-combat-title{flex:0 0 auto;gap:9px;align-items:center;white-space:nowrap}
+nav.top.combat-nav-active #combatHeading{font-size:23px;margin:0;line-height:1.15}
+nav.top.combat-nav-active .spell-color-legend{flex:0 0 auto;justify-content:center;gap:5px 9px;font-size:11px}
+nav.top.combat-nav-active .encounter-combat-tools{flex:0 0 auto;gap:6px;align-items:center}
+nav.top.combat-nav-active .encounter-combat-tools button,nav.top.combat-nav-active .encounter-start select{min-height:34px;padding:6px 9px;font-size:13px;white-space:nowrap}
+nav.top.combat-nav-active .encounter-combat-tools #next{font-size:14px;padding:7px 13px}
+nav.top.combat-nav-active #authBox{flex:0 1 auto;max-width:250px;min-width:0;margin-left:0;gap:7px}
+nav.top.combat-nav-active #authBox .auth-email{font-size:12px}
+nav.top.combat-nav-active #authBox button{white-space:nowrap}
+@media(max-width:1500px){
+ nav.top.combat-nav-active #authBox .auth-email{max-width:82px}
+ nav.top.combat-nav-active #combatHeader{gap:8px;padding-right:0}
+ nav.top.combat-nav-active .spell-color-legend{font-size:10px;gap:4px 6px}
+}
+@media(max-width:1390px){
+ nav.top.combat-nav-active #combatHeader{order:3;flex:1 0 100%;border-left:0;border-top:1px solid var(--line);padding:6px 0 0}
+ nav.top.combat-nav-active #authBox{margin-left:auto;max-width:40%}
+ nav.top.combat-nav-active #authBox .auth-email{max-width:none}
+}
+@media(max-width:760px){
+ nav.top.combat-nav-active #combatHeader{flex-wrap:wrap;gap:8px}
+ nav.top.combat-nav-active .encounter-combat-title{flex:1 1 100%;justify-content:flex-start;flex-wrap:wrap;white-space:normal}
+ nav.top.combat-nav-active .encounter-combat-tools{flex:1 1 100%;display:flex;flex-wrap:wrap;width:auto}
+ nav.top.combat-nav-active .encounter-combat-tools button{width:auto}
+ nav.top.combat-nav-active #combatHeading{font-size:20px}
+}
+#v-tracker #combatStatus:has(#combatMessage:empty):not(:has(#retryCombat:not([hidden]))){height:0;min-height:0;margin:0;padding:0;overflow:hidden}
+
+nav.top.combat-nav-active .round b{margin-right:0;font-family:inherit}
+@media(max-width:1500px) and (min-width:1391px){nav.top.combat-nav-active .nav-brand{font-size:17px}nav.top.combat-nav-active #authBox{max-width:130px}nav.top.combat-nav-active #authBox .auth-email{max-width:55px}}
+@media(min-width:1391px){
+ nav.top.combat-nav-active{flex-wrap:nowrap}
+ nav.top.combat-nav-active #combatHeader{flex:1 1 0}
+}
+@media(max-width:1500px) and (min-width:1391px){
+ nav.top.combat-nav-active #combatHeading{font-size:20px}
+ nav.top.combat-nav-active #combatHeader{gap:6px}
+ nav.top.combat-nav-active .encounter-combat-tools{gap:5px}
+ nav.top.combat-nav-active .encounter-combat-tools button{padding-inline:8px}
+}
+
+/* Normal combat: retain initiative values, AC and all three columns, use GM-workspace density. */
+#v-tracker:not(.gm-workspace-mode)>main{padding:12px 16px;gap:12px;max-width:1700px}
+@media(min-width:1101px){#v-tracker:not(.gm-workspace-mode)>main{grid-template-columns:minmax(245px,290px) repeat(2,minmax(0,1fr))}}
+#v-tracker:not(.gm-workspace-mode) .lcol{gap:10px}
+#v-tracker:not(.gm-workspace-mode) .lcol>section{padding:10px}
+#v-tracker:not(.gm-workspace-mode) .combat-initiative-heading{gap:6px;margin-bottom:8px!important}
+#v-tracker:not(.gm-workspace-mode) .combat-initiative-heading h2{font-size:16px}
+#v-tracker:not(.gm-workspace-mode) .combat-initiative-heading button{font-size:12px;padding:4px 6px}
+#v-tracker:not(.gm-workspace-mode) #list{gap:6px}
+#v-tracker:not(.gm-workspace-mode) #list .row{grid-template-columns:minmax(0,1fr) 60px;gap:4px;padding:6px 7px;border-left-width:4px;font-size:13px}
+#v-tracker:not(.gm-workspace-mode) #list .name{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+#v-tracker:not(.gm-workspace-mode) #list .name small{font-size:10px;margin-left:3px}
+#v-tracker:not(.gm-workspace-mode) #list .name .del{font-size:12px;padding:1px 5px}
+#v-tracker:not(.gm-workspace-mode) #list .init{font-size:13px;padding:4px 2px}
+#v-tracker:not(.gm-workspace-mode) #list .tags{gap:3px}
+#v-tracker:not(.gm-workspace-mode) #list .tag,#v-tracker:not(.gm-workspace-mode) #list .tag .tt{font-size:11px;padding:2px 5px}
+#v-tracker:not(.gm-workspace-mode) #list .tag .tn{font-size:10px}
+#v-tracker:not(.gm-workspace-mode) .battle-initiative-hp{display:grid;grid-template-columns:.65fr repeat(4,minmax(0,1fr));gap:3px;text-align:center;font-size:11px}
+#v-tracker .battle-initiative-hp>span,#v-tracker .battle-initiative-hp>label{margin:0;display:flex;flex-direction:column;gap:2px;color:var(--muted);min-width:0}
+#v-tracker .battle-initiative-hp small{font-size:9px;line-height:1.15;white-space:nowrap}
+#v-tracker .battle-initiative-hp input,#v-tracker .battle-initiative-hp b{width:100%;min-width:0;padding:2px 1px;text-align:center;font-size:12px;line-height:1.4;background:var(--panel);border:1px solid var(--line);border-radius:4px}
+#v-tracker .battle-initiative-hp input{appearance:textfield}
+#v-tracker .battle-initiative-hp input::-webkit-inner-spin-button,#v-tracker .battle-initiative-hp input::-webkit-outer-spin-button{appearance:none}
+#v-tracker .battle-initiative-hp .npc-recharges{grid-column:1/-1}
+#v-tracker:not(.gm-workspace-mode) .lcol>section:first-child>p.note{font-size:11px}
+#v-tracker:not(.gm-workspace-mode) :is(.a-act,.a-all){font-size:13px;line-height:1.35}
+#v-tracker:not(.gm-workspace-mode) .a-all{padding:10px}
+#v-tracker:not(.gm-workspace-mode) :is(.a-act,.a-all) .blk{padding:10px;margin:8px 0}
+#v-tracker:not(.gm-workspace-mode) #stat>.blk{margin:0}
+#v-tracker:not(.gm-workspace-mode) :is(.a-act,.a-all) .stat-sheet-link,#v-tracker:not(.gm-workspace-mode) :is(.a-act,.a-all) .stat-fight-name{font-size:16px}
+#v-tracker:not(.gm-workspace-mode) :is(.a-act,.a-all) .combat-ability-scores{font-size:11px;margin:5px 0}
+#v-tracker:not(.gm-workspace-mode) :is(.a-act,.a-all) .combat-damage{font-size:12px}
+#v-tracker:not(.gm-workspace-mode) :is(.a-act,.a-all) .note{font-size:.8rem}
+#v-tracker:not(.gm-workspace-mode) .npc-add-form{--npc-add-control-height:34px;padding:10px;gap:8px 6px;font-size:13px}
+#v-tracker:not(.gm-workspace-mode) .npc-add-form label{font-size:11px}
+/* Use the current view title in place of the generic campaign wordmark. */
+nav.top .nav-brand #combatHeading{font:inherit;color:inherit;margin:0;line-height:1.1}
+nav.top .nav-brand [hidden]{display:none!important}
+nav.top.combat-nav-active .nav-brand #combatHeading{font:inherit}
+nav.top.combat-nav-active .nav-brand{max-width:100%}
+@media(max-width:760px){nav.top.combat-nav-active .nav-brand{white-space:normal}}

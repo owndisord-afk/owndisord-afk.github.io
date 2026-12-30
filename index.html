@@ -8,11 +8,11 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>ДНД — Кампания</title>
-<link rel="stylesheet" href="./css/style.css?v=61">
+<link rel="stylesheet" href="./css/style.css?v=62">
 </head>
 <body class="guest">
 <nav class="top" aria-label="Главная навигация">
-  <div class="nav-brand">ДНД · Кампания</div>
+  <div class="nav-brand"><span id="navPageLabel">ДНД · Кампания</span><h1 id="combatHeading" hidden>Бой</h1></div>
   <button class="nav-toggle" id="navToggle" type="button" aria-label="Открыть меню" aria-expanded="false"><span></span><span></span><span></span></button>
   <div class="nav-menu" id="navMenu">
     <a href="#lore" data-n="lore">Лор</a><a href="#tracker" data-n="tracker">Бой</a>
@@ -20,7 +20,24 @@
     <a href="#articles" data-n="articles">Статьи</a><a href="#calendar" data-n="calendar">Календарь</a><a href="#mindmap" data-n="mindmap">MindMap</a>
     <a href="#encounters" data-n="encounters" class="gm-only">Шаблоны боёв</a>
     <a href="#tokens" data-n="tokens">Токены</a><a href="#statistics" data-n="statistics">Статистика</a><a href="#settings" data-n="settings" class="gm-only">Настройки</a>
-  </div><button class="gm-only" id="campaignSearchOpen" type="button" aria-haspopup="dialog" hidden>Поиск</button><span class="authbox" id="authBox"></span>
+  </div><button class="gm-only" id="campaignSearchOpen" type="button" aria-haspopup="dialog" hidden>Поиск</button><header class="encounter-combat-header" id="combatHeader" hidden>
+  <div class="encounter-combat-title">
+    <span class="round">Раунд <b id="round">1</b></span>
+    <button id="gmWorkspaceOpen" type="button" class="small gm-only">Рабочий экран ГМа</button>
+    <button id="gmWorkspaceBack" type="button" class="small gm-only" hidden>← Бой</button>
+  </div>
+  <ul id="spellColorLegend" class="spell-color-legend gm-only" aria-label="Типы заклинаний"></ul>
+  <div class="encounter-combat-tools">
+    <button id="prev" class="small">Ход назад</button>
+    <button id="next" class="bigY">Следующий ход</button>
+    <div class="encounter-start">
+      <button id="startFight" class="primary" title="Начать бой с первого существа в очереди инициативы">Начать бой</button>
+      <select id="encounterStart" class="gm-only" aria-label="Добавить НПС из шаблона" disabled><option value="">Из шаблона…</option></select>
+    </div>
+    <button id="newFight" title="Завершить бой и сбросить очередь">Завершить бой</button>
+  </div>
+</header>
+<span class="authbox" id="authBox"></span>
 </nav>
 <dialog id="campaignSearch" aria-labelledby="campaignSearchTitle">
   <div class="campaign-search-header">
@@ -207,23 +224,7 @@
   </div>
 </div></div>
 <div class="view" id="v-tracker">
-<header class="encounter-combat-header">
-  <div class="encounter-combat-title">
-    <h1 id="combatHeading">Бой</h1><span class="round">Раунд <b id="round">1</b></span>
-    <button id="gmWorkspaceOpen" type="button" class="small gm-only">Рабочий экран ГМа</button>
-    <button id="gmWorkspaceBack" type="button" class="small gm-only" hidden>← Бой</button>
-  </div>
-  <ul id="spellColorLegend" class="spell-color-legend gm-only" aria-label="Типы заклинаний"></ul>
-  <div class="encounter-combat-tools">
-    <button id="prev" class="small">Ход назад</button>
-    <button id="next" class="bigY">Следующий ход</button>
-    <div class="encounter-start">
-      <button id="startFight" class="primary" title="Начать бой с первого существа в очереди инициативы">Начать бой</button>
-      <select id="encounterStart" class="gm-only" aria-label="Добавить НПС из шаблона" disabled><option value="">Из шаблона…</option></select>
-    </div>
-    <button id="newFight" title="Завершить бой и сбросить очередь">Завершить бой</button>
-  </div>
-</header>
+
 <div id="combatStatus" class="bar">
   <span id="combatMessage" class="note" role="status"></span>
   <button id="retryCombat" class="small" type="button" hidden>Повторить сохранение</button>
@@ -323,14 +324,14 @@
 </dialog>
 <div class="absent" id="absent"></div>
 </div>
-<script src="./js/battle.js?v=61"></script>
+<script src="./js/battle.js?v=62"></script>
 <script src="./js/gm-workspace.js?v=59"></script>
 <script src="./js/lore.js"></script>
 <script src="./js/articles.js?v=25"></script>
 <script src="./js/map-view.js?v=60"></script>
 <script src="./js/mindmap.js?v=25"></script>
 <script src="./js/calendar.js?v=25"></script>
-<script src="./js/navigation.js?v=59"></script>
+<script src="./js/navigation.js?v=62"></script>
 <script src="./vendor/firebase/10.12.2/firebase-app-compat.js"></script>
 <script src="./vendor/firebase/10.12.2/firebase-auth-compat.js"></script>
 <script src="./vendor/firebase/10.12.2/firebase-firestore-compat.js"></script>

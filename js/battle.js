@@ -192,7 +192,12 @@ function extraHTML(c,workspace){
       '<label><small>Лечение</small><input type="number" data-act="heal" aria-label="Лечение" placeholder="0"></label>'+
       (cd?'<div class="npc-recharges">'+cd+'</div>':'')+'</div>';
   }
-  return '<div class="extra">КД <b>'+esc(N?.ac||'—')+'</b><span>ХП <input type="number" data-hpid="'+c.id+'" data-act="hp" value="'+(c.hp==null?'':c.hp)+'"> / <b>'+(mx==null?'—':mx)+'</b></span><span class="npc-hp-adjustments"><span>Урон <input type="number" data-act="dmg" aria-label="Урон" placeholder="0"></span><span>Лечение <input type="number" data-act="heal" aria-label="Лечение" placeholder="0"></span></span>'+(cd?'<div class="npc-recharges">'+cd+'</div>':'')+'</div>';
+  return '<div class="extra battle-initiative-hp"><span><small>КД</small><b>'+esc(N?.ac||'—')+'</b></span>'+
+    '<span><small>Макс. ХП</small><b>'+(mx==null?'—':mx)+'</b></span>'+
+    '<label><small>Тек. ХП</small><input type="number" data-hpid="'+c.id+'" data-act="hp" aria-label="Текущие ХП" value="'+(c.hp==null?'':c.hp)+'"></label>'+
+    '<label><small>Урон</small><input type="number" data-act="dmg" aria-label="Урон" placeholder="0"></label>'+
+    '<label><small>Лечение</small><input type="number" data-act="heal" aria-label="Лечение" placeholder="0"></label>'+
+    (cd?'<div class="npc-recharges">'+cd+'</div>':'')+'</div>';
 }
 function hpPct(cur,mx){ if(!mx || cur===''||cur==null||isNaN(cur)) return 0; return Math.max(0,Math.min(100,Math.round(cur/mx*100))); }
 function hpColor(p){ return p>50 ? 'var(--pc)' : p>25 ? 'var(--brass)' : 'var(--npc)'; }
@@ -563,14 +568,14 @@ function renderStat(){
 }
 (function(){
   var tracker=$('v-tracker'), nav=document.querySelector('nav.top');
-  var header=tracker.querySelector('header'), status=$('combatStatus'), main=tracker.querySelector('main');
+  var header=$('combatHeader'), status=$('combatStatus'), main=tracker.querySelector('main');
   var observer=new ResizeObserver(function(){
     if(!header.getClientRects().length) return;
     var padding=getComputedStyle(main);
     var insets=main.getBoundingClientRect().top+window.scrollY+parseFloat(padding.paddingTop)+parseFloat(padding.paddingBottom);
     tracker.style.setProperty('--combat-panel-insets',insets+'px');
     tracker.style.setProperty('--combat-nav-height',nav.getBoundingClientRect().height+'px');
-    tracker.style.setProperty('--combat-header-height',header.getBoundingClientRect().height+'px');
+    tracker.style.setProperty('--combat-header-height','0px');
   });
   [nav,header,status].forEach(function(element){observer.observe(element,{box:'border-box'});});
 })();
